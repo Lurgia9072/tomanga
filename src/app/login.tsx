@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { LogoMark, Sparkle } from '../components/Logo';
 import { Button } from '../components/ui';
 import { useAuth, type AppUser } from '../lib/auth';
-import { firebaseReady } from '../lib/firebase';
+import { firebaseConfigured, firebaseReady } from '../lib/firebase';
 import { useStore } from '../lib/store';
 import { C, R, shadow } from '../lib/theme';
 
@@ -199,7 +199,7 @@ export default function Login() {
             {!firebaseReady && (
               <View style={st.demo}>
                 <Ionicons name="flask-outline" size={14} color={C.blue} />
-                <Text style={{ flex: 1, fontSize: 11.5, color: C.blue }}>Modo demo: Firebase aún no está configurado, se usará una cuenta de prueba.</Text>
+                <Text style={{ flex: 1, fontSize: 11.5, color: C.blue }}>{firebaseConfigured ? 'Modo demo: en Expo Go se usa una cuenta de prueba. El login real con Google funciona en el APK y en la versión web.' : 'Modo demo: Firebase aún no está configurado (falta el archivo .env), se usará una cuenta de prueba.'}</Text>
               </View>
             )}
           </Animated.View>

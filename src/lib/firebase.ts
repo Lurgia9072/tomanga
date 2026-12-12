@@ -1,4 +1,6 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
+import { Platform } from 'react-native';
 
 // Configuración PÚBLICA de la app de Firebase (se puede ver dentro de cualquier app; la seguridad
 // la dan las reglas de Firebase). Nunca uses aquí la clave de la cuenta de servicio.
@@ -14,7 +16,12 @@ export const firebaseConfig: FirebaseOptions = {
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
-/** Sin configuración, la app funciona en "modo demo" con una cuenta simulada. */
-export const firebaseReady = Boolean(firebaseConfig.apiKey && firebaseConfig.appId && firebaseConfig.projectId);
+export const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId && firebaseConfig.projectId);
+
+/** Expo Go no incluye el selector nativo de Google: ahí se usa la cuenta demo (en el APK y en la web, el login real). */
+export const isExpoGo = Platform.OS !== 'web' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+/** Sin configuración (o dentro de Expo Go), la app funciona en "modo demo" con una cuenta simulada. */
+export const firebaseReady = firebaseConfigured && !isExpoGo;
 
 export const firebaseApp = () => (getApps().length ? getApp() : initializeApp(firebaseConfig));

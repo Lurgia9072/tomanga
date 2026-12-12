@@ -36,7 +36,9 @@ la SHA-1 de la firma de Google Play cuando publiques.
 
 ## 3. Crear el archivo `.env`
 
-Copia `.env.example` como `.env` y completa los valores. `.env`, `google-services.json` y
+Copia `.env.example` como `.env` (en Windows: `copy .env.example .env`) y completa los valores.
+Para empezar en Android y web bastan: `API_KEY`, `MESSAGING_SENDER_ID`, `APP_ID` (de la app web) y
+`GOOGLE_WEB_CLIENT_ID`. Los de iOS pueden quedar vacíos. Tras cambiar `.env`, reinicia `npx expo start`. `.env`, `google-services.json` y
 `GoogleService-Info.plist` están en `.gitignore`: no se suben al repositorio.
 
 ## 4. Compilar un development build
