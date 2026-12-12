@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '../components/AnimatedSplash';
 import { ModeSwitchOverlay } from '../components/ModeSwitchOverlay';
 import { AuthProvider, useAuth } from '../lib/auth';
+import { NotificationsManager } from '../lib/notifications';
 import { StoreProvider, useStore } from '../lib/store';
 import { C } from '../lib/theme';
 
@@ -34,6 +35,7 @@ function AppStack() {
           <Stack.Screen name="order/[id]" />
           <Stack.Screen name="orders" />
           <Stack.Screen name="favorites" />
+          <Stack.Screen name="notifications" />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="checkout" />
           <Stack.Screen name="seller/onboarding" />
@@ -42,6 +44,7 @@ function AppStack() {
         <Stack.Screen name="login" options={{ animation: needsLogin ? 'fade' : 'slide_from_bottom', presentation: needsLogin ? 'card' : 'modal' }} />
       </Stack>
       <ModeSwitchOverlay mode={s.mode} hydrated={s.hydrated} />
+      <NotificationsManager />
       {splash && <AnimatedSplash ready={status !== 'loading' && s.hydrated} onDone={hideSplash} />}
     </>
   );

@@ -6,7 +6,7 @@ import { Button, Empty, Header, type IconName } from '../../components/ui';
 import { PAYMENTS, SHIP_METHODS } from '../../data/peru';
 import { useStore, type OrderStatus } from '../../lib/store';
 import { C, R } from '../../lib/theme';
-import { addDays, etaLabel, shortDate, soles } from '../../lib/utils';
+import { addDays, etaLabel, shortDate, soles, nowMs } from '../../lib/utils';
 
 const STEPS: { id: OrderStatus; label: string; text: string; icon: IconName }[] = [
   { id: 'pagado', label: 'Pago confirmado', text: 'La tienda recibió tu pedido', icon: 'wallet' },
@@ -59,7 +59,7 @@ export default function OrderScreen() {
             })}
           </View>
           {idx < STEPS.length - 1 && (
-            <Button small variant="outline" title="Simular siguiente estado (demo)" onPress={() => dispatch({ type: 'orderStatus', id: o.id, status: STEPS[idx + 1].id })} />
+            <Button small variant="outline" title="Simular siguiente estado (demo)" onPress={() => dispatch({ type: 'orderStatus', id: o.id, status: STEPS[idx + 1].id, at: nowMs() })} />
           )}
         </View>
 

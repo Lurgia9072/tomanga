@@ -58,6 +58,23 @@ export interface SellerProfile {
 
 export type Mode = 'buyer' | 'seller';
 
+export type NotifKind = 'oferta' | 'precio' | 'pedido' | 'regalo';
+
+export interface AppNotification {
+  id: string;
+  kind: NotifKind;
+  title: string;
+  body: string;
+  createdAt: number;
+  read: boolean;
+  emoji: string;
+  /** A dónde lleva al tocarla. */
+  href?: string;
+  productId?: string;
+  /** Regalo que se puede reclamar desde la bandeja. */
+  gift?: 'welcomeCoupon';
+}
+
 interface State {
   hydrated: boolean;
   mode: Mode;
@@ -71,6 +88,9 @@ interface State {
   seller: SellerProfile | null;
   sellerProducts: Product[];
   recent: string[];
+  notifications: AppNotification[];
+  /** Último día (AAAA-MM-DD) en que se generaron las notificaciones diarias. */
+  notifDay: string;
 }
 
 const initial: State = {
@@ -86,6 +106,8 @@ const initial: State = {
   seller: null,
   sellerProducts: [],
   recent: [],
+  notifications: [],
+  notifDay: '',
 };
 
 type Action =
@@ -98,14 +120,29 @@ type Action =
   | { type: 'fav'; productId: string }
   | { type: 'follow'; storeId: string }
   | { type: 'order'; order: Order }
-  | { type: 'orderStatus'; id: string; status: OrderStatus }
+  | { type: 'orderStatus'; id: string; status: OrderStatus; at: number }
   | { type: 'address'; address: Address }
   | { type: 'claimCoupon' }
   | { type: 'mode'; mode: Mode }
   | { type: 'seller'; seller: SellerProfile }
   | { type: 'sellerProduct'; product: Product }
   | { type: 'viewed'; productId: string }
+  | { type: 'notify'; items: AppNotification[]; day?: string }
+  | { type: 'readNotif'; id: string }
+  | { type: 'readAllNotifs' }
   | { type: 'reset' };
+
+const ORDER_TEXT: Record<OrderStatus, [string, string, string]> = {
+  pagado: ['✅', 'Pedido confirmado', 'La tienda ya está preparando tu pedido.'],
+  preparando: ['📦', 'Tu pedido se está empacando', 'Sale hoy de la tienda.'],
+  en_camino: ['🚚', 'Tu pedido va en camino', 'Llega pronto. Puedes seguirlo en tiempo real.'],
+  entregado: ['🎉', '¡Pedido entregado!', 'Cuéntanos qué te pareció y gana puntos.'],
+};
+
+function orderNotif(id: string, status: OrderStatus, at: number): AppNotification {
+  const [emoji, title, body] = ORDER_TEXT[status];
+  return { id: `order-${id}-${status}`, kind: 'pedido', emoji, title, body: `${body} Pedido ${id}.`, createdAt: at, read: false, href: `/order/${id}` };
+}
 
 const lineKey = (id: string, color?: string, size?: string) => [id, color ?? '', size ?? ''].join('|');
 
@@ -146,16 +183,30 @@ function reducer(s: State, a: Action): State {
     case 'order':
       return {
         ...s,
+        notifications: [orderNotif(a.order.id, 'pagado', a.order.createdAt), ...s.notifications],
         orders: [a.order, ...s.orders],
         cart: s.cart.filter((l) => !l.selected),
         couponUsed: s.couponUsed || a.order.discount > 0,
       };
     case 'orderStatus':
-      return { ...s, orders: s.orders.map((o) => (o.id === a.id ? { ...o, status: a.status } : o)) };
+      return {
+        ...s,
+        orders: s.orders.map((o) => (o.id === a.id ? { ...o, status: a.status } : o)),
+        notifications: [orderNotif(a.id, a.status, a.at), ...s.notifications],
+      };
     case 'address':
       return { ...s, address: a.address };
     case 'claimCoupon':
-      return { ...s, couponClaimed: true };
+      return { ...s, couponClaimed: true, notifications: s.notifications.map((n) => (n.gift === 'welcomeCoupon' ? { ...n, read: true } : n)) };
+    case 'notify': {
+      const ids = new Set(s.notifications.map((n) => n.id));
+      const fresh = a.items.filter((n) => !ids.has(n.id));
+      return { ...s, notifications: [...fresh, ...s.notifications].slice(0, 60), notifDay: a.day ?? s.notifDay };
+    }
+    case 'readNotif':
+      return { ...s, notifications: s.notifications.map((n) => (n.id === a.id ? { ...n, read: true } : n)) };
+    case 'readAllNotifs':
+      return { ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) };
     case 'mode':
       return { ...s, mode: a.mode };
     case 'seller':

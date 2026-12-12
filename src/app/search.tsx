@@ -10,6 +10,7 @@ import { CATEGORIES, MARKETS, SEARCH_TRENDS, type MarketId } from '../data/catal
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { saleType } from '../lib/utils';
+import { analyzePhoto, matchProducts, type PhotoMatch } from '../lib/vision';
 
 type Sort = 'relevance' | 'sold' | 'priceAsc' | 'priceDesc';
 const SORTS: { id: Sort; label: string }[] = [
@@ -24,19 +25,20 @@ const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export default function Search() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ q?: string; category?: string; foto?: string }>();
+  const params = useLocalSearchParams<{ q?: string; category?: string; foto?: string; mayor?: string }>();
   const { s, allProducts, product, storeOf } = useStore();
   const [q, setQ] = useState(params.q ?? '');
   const [category, setCategory] = useState<string | undefined>(params.category);
   const [market, setMarket] = useState<MarketId | undefined>();
   const [sort, setSort] = useState<Sort>('relevance');
-  const [wholesale, setWholesale] = useState(false);
+  const [wholesale, setWholesale] = useState(params.mayor === '1');
   const [express, setExpress] = useState(false);
   const [peru, setPeru] = useState(false);
   // Búsqueda por foto
   const [photoSheet, setPhotoSheet] = useState(params.foto === '1');
   const [photo, setPhoto] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [photoMatch, setPhotoMatch] = useState<PhotoMatch | null>(null);
   const [photoError, setPhotoError] = useState('');
 
   const pickPhoto = async (source: 'camera' | 'gallery') => {
@@ -46,14 +48,20 @@ export default function Search() {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) { setPhotoError('Activa el permiso de cámara en los ajustes del celular.'); return; }
       }
-      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: true };
+      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.5, allowsEditing: true, base64: true };
       const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-      if (res.canceled || !res.assets?.[0]) return;
-      setPhoto(res.assets[0].uri);
+      const asset = res.canceled ? null : res.assets?.[0];
+      if (!asset) return;
+      setPhoto(asset.uri);
       setPhotoSheet(false);
       setQ('');
+      setPhotoMatch(null);
       setScanning(true);
-      setTimeout(() => setScanning(false), 1800);
+      const base64 = asset.base64 ?? (asset.uri.startsWith('data:') ? asset.uri.split(',')[1] : '');
+      // Google Vision (en el servidor) + un mínimo de animación para que se entienda qué pasa.
+      const [labels] = await Promise.all([base64 ? analyzePhoto(base64) : Promise.resolve(null), new Promise((r) => setTimeout(r, 1200))]);
+      setPhotoMatch(labels ? matchProducts(labels, allProducts) : null);
+      setScanning(false);
     } catch {
       setPhotoError('No pudimos abrir la cámara. Prueba eligiendo una foto de tu galería.');
     }
@@ -76,11 +84,16 @@ export default function Search() {
       );
     });
     const sorted = [...list];
-    if (sort === 'sold' || (photo && sort === 'relevance')) sorted.sort((a, b) => b.sold - a.sold);
+    if (photo && sort === 'relevance') {
+      // Orden por parecido según Google Vision; sin reconocimiento, por más vendidos.
+      const rank = new Map(photoMatch?.ranked.map((p, i) => [p.id, i]));
+      sorted.sort((a, b) => (photoMatch ? (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999) : b.sold - a.sold));
+    }
+    if (sort === 'sold') sorted.sort((a, b) => b.sold - a.sold);
     if (sort === 'priceAsc') sorted.sort((a, b) => a.price - b.price);
     if (sort === 'priceDesc') sorted.sort((a, b) => b.price - a.price);
     return sorted;
-  }, [q, category, market, sort, wholesale, express, peru, photo, allProducts, storeOf]);
+  }, [q, category, market, sort, wholesale, express, peru, photo, photoMatch, allProducts, storeOf]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -162,8 +175,17 @@ export default function Search() {
             )}
           </View>
           <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
-            {photo && <PhotoHeader uri={photo} scanning={scanning} onChange={() => setPhotoSheet(true)} onClear={() => setPhoto(null)} />}
-            {!(photo && scanning) && <Text style={{ paddingHorizontal: 14, marginBottom: 10, color: C.sub, fontSize: 12 }}>{photo ? `${results.length} productos parecidos · elige una categoría para afinar` : `${results.length} resultados`}</Text>}
+            {photo && (
+              <PhotoHeader
+                uri={photo}
+                scanning={scanning}
+                match={photoMatch}
+                onCategory={(c) => setCategory(c)}
+                onChange={() => setPhotoSheet(true)}
+                onClear={() => { setPhoto(null); setPhotoMatch(null); }}
+              />
+            )}
+            {!(photo && scanning) && <Text style={{ paddingHorizontal: 14, marginBottom: 10, color: C.sub, fontSize: 12 }}>{photo ? (photoMatch?.detected.length ? `${results.length} productos, los más parecidos primero` : `${results.length} productos · elige una categoría para afinar`) : `${results.length} resultados`}</Text>}
             {photo && scanning ? null : results.length ? (
               <ProductGrid products={results} />
             ) : (
@@ -205,7 +227,9 @@ export default function Search() {
 }
 
 /** Foto buscada + animación de escaneo mientras se buscan parecidos. */
-function PhotoHeader({ uri, scanning, onChange, onClear }: { uri: string; scanning: boolean; onChange: () => void; onClear: () => void }) {
+function PhotoHeader({ uri, scanning, match, onCategory, onChange, onClear }: {
+  uri: string; scanning: boolean; match: PhotoMatch | null; onCategory: (c: string) => void; onChange: () => void; onClear: () => void;
+}) {
   const line = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!scanning) return;
@@ -228,7 +252,19 @@ function PhotoHeader({ uri, scanning, onChange, onClear }: { uri: string; scanni
         <Text style={{ marginTop: 14, fontWeight: '800', color: C.brandInk }}>Buscando productos parecidos…</Text>
       ) : (
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '900', color: C.text }}>Resultados por foto</Text>
+          <Text style={{ fontWeight: '900', color: C.text }}>{match?.detected.length ? 'Encontramos en tu foto:' : 'Resultados por foto'}</Text>
+          {match?.detected.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {match.detected.map((d) => <Text key={d} style={st.detected}>{d}</Text>)}
+              {match.category && (
+                <Pressable onPress={() => onCategory(match.category!)} hitSlop={6}>
+                  <Text style={[st.detected, { backgroundColor: C.brandDeep, color: C.white }]}>Ver solo {CATEGORIES.find((c) => c.id === match.category)?.name} ›</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <Text style={{ fontSize: 12, color: C.sub, marginTop: 2 }}>{match ? 'No reconocimos el producto. Prueba con otra foto o elige una categoría.' : 'Te mostramos lo más vendido. Elige una categoría para afinar.'}</Text>
+          )}
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 6 }}>
             <Pressable onPress={onChange} hitSlop={6}><Text style={st.link}>Cambiar foto</Text></Pressable>
             <Pressable onPress={onClear} hitSlop={6}><Text style={[st.link, { color: C.sub }]}>Quitar</Text></Pressable>
@@ -246,6 +282,7 @@ const st = StyleSheet.create({
   photoHead: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, marginHorizontal: 12, marginBottom: 12, borderRadius: R.lg, padding: 12 },
   scanLine: { position: 'absolute', left: 0, right: 0, top: 0, height: 4, backgroundColor: C.brand, shadowColor: C.brand, shadowOpacity: 0.9, shadowRadius: 8 },
   link: { color: C.brandDeep, fontWeight: '800', fontSize: 13 },
+  detected: { fontSize: 12, fontWeight: '800', color: C.brandDeep, backgroundColor: C.brandSoft2, paddingHorizontal: 8, paddingVertical: 3, borderRadius: R.pill, overflow: 'hidden' },
   sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
   srcBtn: { flex: 1, alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.brandDark, backgroundColor: C.brandSoft, borderRadius: R.lg, paddingVertical: 18 },

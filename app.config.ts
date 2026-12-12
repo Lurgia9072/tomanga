@@ -42,6 +42,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       cameraPermission: 'Tomanga usa la cámara para buscar productos con una foto.',
       microphonePermission: false,
     }],
+    // Avisos (ofertas, regalos, pedidos). Ícono blanco y color de marca en Android.
+    ['expo-notifications', { color: '#B9D175', defaultChannel: 'ofertas' }],
     ['expo-splash-screen', { backgroundColor: '#B9D175', image: './assets/splash-icon.png', imageWidth: 180 }],
     // Login nativo con Google (necesita un development build, no funciona en Expo Go).
     ...(iosUrlScheme ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, object]] : ['@react-native-google-signin/google-signin']),

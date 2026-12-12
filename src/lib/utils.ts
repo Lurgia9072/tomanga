@@ -62,3 +62,17 @@ export const etaLabel = (min: number, max: number) => {
   if (min === max) return shortDate(addDays(min));
   return `${shortDate(addDays(min))} – ${shortDate(addDays(max))}`;
 };
+
+/** Hora actual en ms (fuera del render, para eventos). */
+export const nowMs = () => Date.now();
+
+/** "hace 5 min", "hace 2 h", "ayer", "12 dic". */
+export const timeAgo = (t: number, now: number) => {
+  const m = Math.max(0, Math.round((now - t) / 60000));
+  if (m < 1) return 'ahora';
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  if (h < 48) return 'ayer';
+  return shortDate(new Date(t)).split(' ').slice(1).join(' ');
+};

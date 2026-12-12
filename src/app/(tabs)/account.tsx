@@ -21,6 +21,7 @@ export default function Account() {
   const { user, signOut } = useAuth();
 
   const rows: { icon: IconName; label: string; detail?: string; onPress: () => void }[] = [
+    { icon: 'notifications-outline', label: 'Notificaciones', detail: `${s.notifications.filter((n) => !n.read).length || ''}`, onPress: () => router.push('/notifications') },
     { icon: 'heart-outline', label: 'Favoritos', detail: `${s.favorites.length}`, onPress: () => router.push('/favorites') },
     { icon: 'storefront-outline', label: 'Tiendas que sigo', detail: `${s.following.length}`, onPress: () => router.push('/markets') },
     { icon: 'location-outline', label: 'Mis direcciones', detail: s.address?.district || 'Agregar', onPress: () => router.push('/checkout') },

@@ -27,6 +27,7 @@ export default function Home() {
   const { s, dispatch, allProducts } = useStore();
   const [feed, setFeed] = useState<(typeof FEEDS)[number]['id']>('all');
   const showWelcome = s.hydrated && !s.couponClaimed;
+  const unread = s.notifications.filter((n) => !n.read).length;
 
   const flash = allProducts.filter((p) => p.tags.includes('flash'));
   const products = useMemo(
@@ -41,6 +42,10 @@ export default function Home() {
         <View style={st.topRow}>
           <Logo size={30} light />
           <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable style={st.iconBtn} onPress={() => router.push('/notifications')} accessibilityLabel={`Notificaciones, ${unread} sin leer`}>
+              <Ionicons name="notifications-outline" size={21} color={C.brandInk} />
+              {unread > 0 && <View style={st.bellBadge}><Text style={st.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}
+            </Pressable>
             <Pressable style={st.iconBtn} onPress={() => router.push('/orders')} accessibilityLabel="Mis pedidos">
               <Ionicons name="cube-outline" size={21} color={C.brandInk} />
             </Pressable>
@@ -202,6 +207,8 @@ export default function Home() {
 
 const st = StyleSheet.create({
   top: { backgroundColor: C.brand, paddingHorizontal: 14, paddingBottom: 12, gap: 10 },
+  bellBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.price, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: C.brand },
+  bellBadgeText: { color: C.white, fontSize: 10, fontWeight: '900' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center' },
   trust: { gap: 14, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: C.brandSoft },

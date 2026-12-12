@@ -72,3 +72,7 @@ Es un **prototipo funcional de front-end**: todo el flujo funciona (comprar, pag
 registrarse como vendedor, publicar productos), y los datos se guardan en el teléfono. Los
 productos usan íconos en lugar de fotos y los pagos son simulados. Para producción hay que
 conectar un backend, una pasarela de pagos y los couriers: ver `docs/ARQUITECTURA.md`.
+
+## Búsqueda por foto y notificaciones
+
+Ver [docs/VISION_Y_NOTIFICACIONES.md](docs/VISION_Y_NOTIFICACIONES.md): cómo activar Google Vision (Cloud Functions) y cómo funcionan la bandeja y los avisos push.
