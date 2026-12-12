@@ -69,7 +69,7 @@ export default function Negocio() {
             <Pressable key={r.label} style={[st.row, i < rows.length - 1 && st.rowBorder]} onPress={r.onPress}>
               <Ionicons name={r.icon} size={20} color={C.text} />
               <Text style={st.rowLabel}>{r.label}</Text>
-              {r.detail && <Text style={st.rowDetail}>{r.detail}</Text>}
+              {!!r.detail && <Text style={st.rowDetail}>{r.detail}</Text>}
               <Ionicons name="chevron-forward" size={16} color={C.mute} />
             </Pressable>
           ))}
