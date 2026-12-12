@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProductImage } from '../../components/ProductCard';
-import { Badge, Button, Empty, Header } from '../../components/ui';
+import { SellerHeader } from '../../components/SellerHeader';
+import { Badge, Button, Empty } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { soles } from '../../lib/utils';
@@ -10,7 +11,7 @@ export default function SellerProducts() {
   const { s } = useStore();
   return (
     <View style={{ flex: 1 }}>
-      <Header title={`Mis productos (${s.sellerProducts.length})`} />
+      <SellerHeader title="Catálogo" subtitle={s.sellerProducts.length === 1 ? '1 producto publicado' : `${s.sellerProducts.length} productos publicados`} action={{ icon: 'add', label: 'Publicar', onPress: () => router.push('/seller/new-product') }} />
       {s.sellerProducts.length === 0 ? (
         <Empty icon="shirt-outline" title="Aún no publicas productos" text="Publica tu primer producto en menos de 1 minuto, desde tu stand." action="Publicar producto" onAction={() => router.push('/seller/new-product')} />
       ) : (

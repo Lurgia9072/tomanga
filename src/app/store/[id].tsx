@@ -4,36 +4,17 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProductGrid } from '../../components/ProductCard';
 import { Badge, Button, Chip, Empty, Header } from '../../components/ui';
-import { getMarket, getStore } from '../../data/catalog';
+import { BuildingMap } from '../../components/BuildingMap';
+import { getMarket } from '../../data/catalog';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { compact } from '../../lib/utils';
 
-const LEVELS = ['Piso 7', 'Piso 6', 'Piso 5', 'Piso 4', 'Piso 3', 'Piso 2', 'Piso 1', 'Sótano 1', 'Sótano 2'];
-
-/** Mini mapa del edificio: muestra en qué piso o sótano está la tienda. */
-function BuildingMap({ level }: { level: string }) {
-  return (
-    <View style={st.building}>
-      {LEVELS.map((l) => {
-        const on = l === level;
-        const under = l.startsWith('Sótano');
-        return (
-          <View key={l} style={[st.floor, under && { backgroundColor: '#EEEDE6' }, l === 'Sótano 1' && { borderTopWidth: 3, borderTopColor: C.brandDeep }, on && st.floorOn]}>
-            <Text style={[st.floorText, on && { color: C.white, fontWeight: '900' }]}>{l}</Text>
-            {on && <Text style={{ fontSize: 11 }}>📍</Text>}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function StoreScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { s, dispatch, allProducts } = useStore();
+  const { s, dispatch, allProducts, storeOf } = useStore();
   const [tab, setTab] = useState<'all' | 'mayoreo' | 'nuevo'>('all');
-  const store = getStore(id);
+  const store = storeOf(id);
   if (!store) return (<View style={{ flex: 1 }}><Header title="Tienda" /><Empty icon="storefront-outline" title="Tienda no encontrada" text="Puede que haya cerrado." /></View>);
 
   const market = getMarket(store.market);
@@ -118,9 +99,5 @@ const st = StyleSheet.create({
   statL: { fontSize: 11, color: C.brandDeep },
   block: { backgroundColor: C.white, margin: 12, marginBottom: 0, borderRadius: R.lg, padding: 14 },
   h: { fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 12 },
-  building: { width: 112, borderWidth: 2, borderColor: C.text, borderRadius: 6, overflow: 'hidden' },
-  floor: { height: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.white },
-  floorOn: { backgroundColor: C.deal },
-  floorText: { fontSize: 10.5, color: C.sub },
   tip: { flexDirection: 'row', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 14 },
 });

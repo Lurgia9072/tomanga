@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
-import { PRODUCTS, type Product } from '../data/catalog';
+import { getStore, PRODUCTS, type MarketId, type Product, type Store } from '../data/catalog';
 import type { PaymentId, ShipMethod } from '../data/peru';
 import { unitPrice } from './utils';
 
@@ -38,7 +38,15 @@ export interface Address {
   line: string;
 }
 
+export type BusinessType = 'emprendedor' | 'mayorista' | 'fabricante' | 'importador';
+
 export interface SellerProfile {
+  type: BusinessType;
+  logo: string;
+  color: string;
+  categories: string[];
+  reference: string;
+  createdAt: number;
   storeName: string;
   market: string;
   gallery: string;
@@ -96,7 +104,8 @@ type Action =
   | { type: 'mode'; mode: Mode }
   | { type: 'seller'; seller: SellerProfile }
   | { type: 'sellerProduct'; product: Product }
-  | { type: 'viewed'; productId: string };
+  | { type: 'viewed'; productId: string }
+  | { type: 'reset' };
 
 const lineKey = (id: string, color?: string, size?: string) => [id, color ?? '', size ?? ''].join('|');
 
@@ -150,9 +159,11 @@ function reducer(s: State, a: Action): State {
     case 'mode':
       return { ...s, mode: a.mode };
     case 'seller':
-      return { ...s, seller: a.seller, mode: 'seller' };
+      return { ...s, seller: a.seller };
     case 'sellerProduct':
       return { ...s, sellerProducts: [a.product, ...s.sellerProducts] };
+    case 'reset':
+      return { ...initial, hydrated: true };
     case 'viewed':
       return { ...s, recent: [a.productId, ...s.recent.filter((r) => r !== a.productId)].slice(0, 20) };
   }
@@ -164,7 +175,21 @@ interface Ctx {
   s: State;
   dispatch: React.Dispatch<Action>;
   product: (id: string) => Product | undefined;
+  /** Tienda por id; 'mine' es la tienda del usuario vendedor. */
+  storeOf: (id: string) => Store | undefined;
   allProducts: Product[];
+}
+
+export const MY_STORE_ID = 'mine';
+
+function sellerStore(sp: SellerProfile, followers: number): Store {
+  return {
+    id: MY_STORE_ID, name: sp.storeName, market: sp.market as MarketId, gallery: sp.gallery, level: sp.level,
+    stand: sp.stand, reference: sp.reference || 'Pregunta por la tienda en la entrada de la galería',
+    rating: 5, followers, sales: 0, verified: false, wholesale: sp.type !== 'emprendedor',
+    madeInPeru: sp.type === 'fabricante', responseMin: 10, logo: sp.logo, color: sp.color,
+    since: new Date(sp.createdAt).getFullYear(), ships: 'Despacha el mismo día',
+  };
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -188,7 +213,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const allProducts = [...s.sellerProducts, ...PRODUCTS];
-    return { s, dispatch, allProducts, product: (id) => allProducts.find((p) => p.id === id) };
+    const mine = s.seller ? sellerStore(s.seller, s.following.includes(MY_STORE_ID) ? 1 : 0) : undefined;
+    return {
+      s, dispatch, allProducts,
+      product: (id) => allProducts.find((p) => p.id === id),
+      storeOf: (id) => (id === MY_STORE_ID ? mine : getStore(id)),
+    };
   }, [s]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

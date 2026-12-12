@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { soles } from '../lib/utils';
-import { LogoMark } from './Logo';
 import { type IconName } from './ui';
 
 // Ventas de ejemplo de los últimos 7 días (en producción vienen del backend).
@@ -47,28 +46,28 @@ export function SellerDashboard() {
     { done: s.sellerProducts.length > 0, text: 'Publica tu primer producto', go: '/seller/new-product' },
     { done: s.sellerProducts.some((p) => p.tiers.length > 1), text: 'Activa precio por mayor (vendes 3x más)', go: '/seller/new-product' },
     { done: s.sellerProducts.some((p) => p.tags.includes('express')), text: 'Ofrece envío express en Lima', go: '/seller/new-product' },
-    { done: false, text: 'Únete a las Ofertas relámpago del sábado', go: '/seller/products' },
+    { done: false, text: 'Únete a las Ofertas relámpago del sábado', go: '/catalogo' },
   ];
 
   const actions: { icon: IconName; label: string; go: string }[] = [
     { icon: 'add-circle', label: 'Publicar', go: '/seller/new-product' },
-    { icon: 'shirt', label: 'Productos', go: '/seller/products' },
-    { icon: 'receipt', label: 'Pedidos', go: '/seller/orders' },
-    { icon: 'flash', label: 'Ofertas', go: '/seller/products' },
+    { icon: 'shirt', label: 'Catálogo', go: '/catalogo' },
+    { icon: 'receipt', label: 'Ventas', go: '/ventas' },
+    { icon: 'storefront', label: 'Mi tienda', go: '/store/mine' },
   ];
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
       <View style={[st.head, { paddingTop: insets.top + 12 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <LogoMark size={44} bg="#fff" />
+          <View style={[st.logoBox, { backgroundColor: seller.color || C.brand }]}><Text style={{ fontSize: 24 }}>{seller.logo || '🏪'}</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={st.name}>{seller.storeName}</Text>
             <Text style={st.loc} numberOfLines={1}>📍 {seller.gallery} · {seller.level} · Stand {seller.stand}</Text>
           </View>
           <Pressable style={st.switch} onPress={() => dispatch({ type: 'mode', mode: 'buyer' })}>
-            <Ionicons name="swap-horizontal" size={14} color={C.brandInk} />
-            <Text style={{ fontSize: 11, fontWeight: '800', color: C.brandInk }}>Comprar</Text>
+            <Ionicons name="bag-handle" size={14} color={C.brandInk} />
+            <Text style={{ fontSize: 11, fontWeight: '800', color: C.brandInk }}>Modo comprador</Text>
           </Pressable>
         </View>
         <View style={st.kpis}>
@@ -90,7 +89,7 @@ export function SellerDashboard() {
         ))}
       </View>
 
-      <Pressable style={st.alert} onPress={() => router.push('/seller/orders')}>
+      <Pressable style={st.alert} onPress={() => router.push('/ventas')}>
         <Ionicons name="time" size={20} color={C.deal} />
         <Text style={{ flex: 1, color: C.text, fontSize: 13 }}><Text style={{ fontWeight: '900' }}>4 pedidos</Text> deben despacharse antes de las 2 p. m. para llegar hoy.</Text>
         <Ionicons name="chevron-forward" size={16} color={C.sub} />
@@ -131,10 +130,11 @@ export function SellerDashboard() {
 }
 
 const st = StyleSheet.create({
-  head: { backgroundColor: C.brand, paddingHorizontal: 16, paddingBottom: 16, gap: 14 },
-  name: { fontSize: 19, fontWeight: '900', color: C.brandInk },
-  loc: { fontSize: 12, color: C.brandInk },
-  switch: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 6 },
+  logoBox: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.brand },
+  head: { backgroundColor: C.brandInk, paddingHorizontal: 16, paddingBottom: 16, gap: 14 },
+  name: { fontSize: 19, fontWeight: '900', color: C.white },
+  loc: { fontSize: 12, color: '#C9D6B5' },
+  switch: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.brand, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 6 },
   kpis: { flexDirection: 'row', backgroundColor: C.white, borderRadius: R.md, paddingVertical: 12 },
   kpiV: { fontWeight: '900', fontSize: 15, color: C.text },
   kpiL: { fontSize: 11, color: C.sub, marginTop: 2 },

@@ -7,7 +7,9 @@ mayoristas de **Gamarra, Mesa Redonda, Barrio Chino (Capón), El Hueco y Polvos 
 - **Entregas en 24 h en Lima** y **2–4 días a provincias** (agencias Shalom/Olva/Marvisur), en vez de 15–20 días de importación.
 - Cada tienda muestra **galería, piso/sótano y stand exactos**, con un mini mapa del edificio: el cliente ya no se cansa buscando.
 - Pagos peruanos: **Yape, Plin, tarjeta, PagoEfectivo y contraentrega**.
-- Modo **comprador** y modo **vendedor** en la misma app.
+- **Login con Google (Firebase)** al abrir la app, con intro animada del logo. Ver `docs/FIREBASE.md`.
+- Modo **Comprador** y modo **Emprendedor** con la misma cuenta: el vendedor tiene su propia
+  navegación (Panel, Catálogo, Ventas, Mi negocio) y un registro guiado de 4 pasos.
 
 Color de marca: `#B9D175`. Logo original (bolsa con "T"), en `src/components/Logo.tsx` y en `assets/`.
 
@@ -15,9 +17,12 @@ Color de marca: `#B9D175`. Logo original (bolsa con "T"), en `src/components/Log
 
 ```bash
 npm install
-npx expo start        # escanea el QR con Expo Go (Android / iOS)
+cp .env.example .env  # opcional: sin .env la app usa una cuenta demo
+npx expo start        # Expo Go (modo demo) o development build (login real)
 npx expo start --web  # vista previa en el navegador
 ```
+
+El login real con Google necesita un *development build* (no funciona en Expo Go): ver `docs/FIREBASE.md`.
 
 Verificación:
 
@@ -43,19 +48,22 @@ Identificadores: `pe.tomanga.app` (Android e iOS), en `app.json`.
 ```
 src/
   app/                    Pantallas (Expo Router: cada archivo es una ruta)
-    (tabs)/               Inicio · Categorías · Mercados · Carrito · Tú / Mi tienda
+    login.tsx             Registro / inicio de sesión con Google (como Temu) + cupón de bienvenida
+    (tabs)/               Modo Comprador: Inicio · Categorías · Mercados · Carrito · Tú
+    (seller)/             Modo Emprendedor: Panel · Catálogo · Ventas · Mi negocio
     product/[id].tsx      Ficha: precio por mayor, tallas/colores, envío por departamento, tienda y ubicación
     store/[id].tsx        Tienda: mini mapa del edificio (piso/sótano), seguir, WhatsApp
     search.tsx            Búsqueda sin tildes, filtros: mayoreo, llega hoy, hecho en Perú, mercado
     checkout.tsx          Dirección por departamento, tipo de envío, Yape/Plin/…, cupón
     order/[id].tsx        Seguimiento del pedido
-    seller/               Registro de vendedor (3 pasos), publicar producto, pedidos por preparar
+    seller/               Registro del negocio (4 pasos con vista previa) y publicar producto
   components/             UI reutilizable, tarjeta de producto, logo, panel del vendedor
   data/                   Datos de ejemplo: mercados, tiendas, productos, envíos y pagos de Perú
-  lib/                    Tema (colores), estado global con persistencia, utilidades
+  lib/                    Tema, estado global, sesión (auth.tsx) y Firebase
 docs/
   ESTRATEGIA.md           Estrategia de producto y crecimiento
   ARQUITECTURA.md         Backend y pasos para pasar de prototipo a producción
+  FIREBASE.md             Cómo activar el login con Google
 ```
 
 ## Estado actual

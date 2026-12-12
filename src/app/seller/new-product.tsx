@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ProductCard } from '../../components/ProductCard';
 import { Button, Chip, Header } from '../../components/ui';
 import { CATEGORIES, type Product, type Tag } from '../../data/catalog';
 import { useStore } from '../../lib/store';
@@ -32,23 +33,25 @@ export default function NewProduct() {
   const wp = parseFloat(wPrice) || 0;
   const valid = title.trim().length > 5 && p > 0 && (!wholesale || (wp > 0 && wp < p && parseInt(wMin, 10) > 1));
 
+  const tags: Tag[] = ['nuevo'];
+  if (wholesale) tags.push('mayoreo');
+  if (express) tags.push('express');
+  if (madeInPeru) tags.push('peru');
+  // Borrador en vivo: es lo que ve el vendedor en la vista previa y lo que se publica.
+  const draft: Product = {
+    id: 'draft', title: title.trim() || 'Título de tu producto', category, store: 'mine',
+    price: p, oldPrice: Math.max(p, parseFloat(oldPrice) || Math.round(p * 1.6)),
+    tiers: wholesale && wp > 0 ? [{ min: 1, price: p }, { min: parseInt(wMin, 10) || 6, price: wp }] : [{ min: 1, price: p }],
+    sold: 0, rating: 5, reviews: 0, emoji, bg: BGS[PHOTOS.indexOf(emoji) % BGS.length], tags,
+    sizes: sizes.length ? sizes : undefined,
+    colors: colors.trim() ? colors.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
+    stock: parseInt(stock, 10) || 0,
+    description: `${title.trim()}. Publicado por un vendedor de Tomanga.`,
+  };
+
   const publish = () => {
-    const tags: Tag[] = ['nuevo'];
-    if (wholesale) tags.push('mayoreo');
-    if (express) tags.push('express');
-    if (madeInPeru) tags.push('peru');
-    const product: Product = {
-      id: `mine-${Date.now()}`, title: title.trim(), category, store: 'mine',
-      price: p, oldPrice: Math.max(p, parseFloat(oldPrice) || Math.round(p * 1.6)),
-      tiers: wholesale ? [{ min: 1, price: p }, { min: parseInt(wMin, 10), price: wp }] : [{ min: 1, price: p }],
-      sold: 0, rating: 5, reviews: 0, emoji, bg: BGS[PHOTOS.indexOf(emoji) % BGS.length], tags,
-      sizes: sizes.length ? sizes : undefined,
-      colors: colors.trim() ? colors.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
-      stock: parseInt(stock, 10) || 0,
-      description: `${title.trim()}. Publicado por un vendedor de Tomanga.`,
-    };
-    dispatch({ type: 'sellerProduct', product });
-    router.replace('/seller/products');
+    dispatch({ type: 'sellerProduct', product: { ...draft, id: `mine-${Date.now()}` } });
+    router.replace('/catalogo');
   };
 
   return (
@@ -112,6 +115,12 @@ export default function NewProduct() {
           </View>
         </View>
 
+        <View style={st.card}>
+          <Text style={st.h}>👀 Así lo verán tus clientes</Text>
+          <View style={{ alignItems: 'center', marginTop: 10 }} pointerEvents="none">
+            <ProductCard p={draft} width={190} />
+          </View>
+        </View>
         <Button title="Publicar ahora" disabled={!valid} onPress={publish} />
       </ScrollView>
     </View>

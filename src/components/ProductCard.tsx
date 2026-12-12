@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { getStore, type Product } from '../data/catalog';
+import { type Product } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { compact, discount, soles } from '../lib/utils';
@@ -15,8 +15,8 @@ export function ProductImage({ p, size, radius = 0 }: { p: Product; size: number
 }
 
 export function ProductCard({ p, width }: { p: Product; width: number }) {
-  const { s, dispatch } = useStore();
-  const store = getStore(p.store);
+  const { s, dispatch, storeOf } = useStore();
+  const store = storeOf(p.store);
   const fav = s.favorites.includes(p.id);
   const wholesale = p.tiers.length > 1 ? p.tiers[p.tiers.length - 1] : null;
 

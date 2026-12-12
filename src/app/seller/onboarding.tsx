@@ -1,101 +1,257 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BuildingMap, LEVELS } from '../../components/BuildingMap';
 import { LogoMark } from '../../components/Logo';
-import { Button, Chip, Header } from '../../components/ui';
-import { MARKETS } from '../../data/catalog';
-import { useStore } from '../../lib/store';
-import { C, R } from '../../lib/theme';
+import { Button, Chip, Empty, Header } from '../../components/ui';
+import { BUSINESS_TYPES, STORE_COLORS, STORE_LOGOS } from '../../data/business';
+import { CATEGORIES, MARKETS, type MarketId } from '../../data/catalog';
+import { useAuth } from '../../lib/auth';
+import { useStore, type BusinessType } from '../../lib/store';
+import { C, R, shadow } from '../../lib/theme';
 
-const LEVELS = ['Sótano 2', 'Sótano 1', 'Piso 1', 'Piso 2', 'Piso 3', 'Piso 4', 'Piso 5', 'Piso 6', 'Piso 7+'];
+const native = Platform.OS !== 'web';
+const STEPS = ['Tipo', 'Tienda', 'Ubicación', 'Cobros'];
 
-/** Registro de vendedor en 3 pasos cortos: pensado para hacerse desde el stand, en el celular. */
+/**
+ * Registro del negocio en 4 pasos cortos, pensado para hacerse desde el stand con el celular.
+ * Cada paso muestra una vista previa en vivo de cómo verá el cliente la tienda.
+ */
 export default function Onboarding() {
-  const { dispatch } = useStore();
-  const [step, setStep] = useState(0);
-  const [storeName, setStoreName] = useState('');
-  const [market, setMarket] = useState('gamarra');
-  const [gallery, setGallery] = useState('');
-  const [level, setLevel] = useState('Piso 1');
-  const [stand, setStand] = useState('');
-  const [ruc, setRuc] = useState('');
-  const [yape, setYape] = useState('');
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { s, dispatch } = useStore();
+  const editing = !!s.seller;
+  const sp = s.seller;
+
+  const [step, setStep] = useState(editing ? 1 : -1); // -1 = portada
+  const [type, setType] = useState<BusinessType>(sp?.type ?? 'emprendedor');
+  const [storeName, setStoreName] = useState(sp?.storeName ?? '');
+  const [logo, setLogo] = useState(sp?.logo ?? '🏪');
+  const [color, setColor] = useState(sp?.color ?? STORE_COLORS[0]);
+  const [categories, setCategories] = useState<string[]>(sp?.categories ?? []);
+  const [market, setMarket] = useState<MarketId>((sp?.market as MarketId) ?? 'gamarra');
+  const [gallery, setGallery] = useState(sp?.gallery ?? '');
+  const [level, setLevel] = useState(sp?.level ?? 'Piso 1');
+  const [stand, setStand] = useState(sp?.stand ?? '');
+  const [reference, setReference] = useState(sp?.reference ?? '');
+  const [ruc, setRuc] = useState(sp?.ruc ?? '');
+  const [yape, setYape] = useState(sp?.yape ?? '');
+  const [terms, setTerms] = useState(editing);
+  const [done, setDone] = useState(false);
+
+  const progress = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    Animated.timing(progress, { toValue: Math.max(0, step + 1) / STEPS.length, duration: 350, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [step, progress]);
+
+  if (!user) {
+    return (
+      <View style={{ flex: 1 }}>
+        <Header title="Vende en Tomanga" />
+        <Empty icon="person-circle-outline" title="Primero crea tu cuenta" text="Para abrir tu tienda necesitas entrar con tu cuenta de Google. Toma 5 segundos." action="Continuar con Google" onAction={() => router.push('/login?next=/seller/onboarding')} />
+      </View>
+    );
+  }
 
   const ok = [
-    storeName.trim().length > 2,
+    true,
+    storeName.trim().length > 2 && categories.length > 0,
     gallery.trim().length > 2 && stand.trim().length > 0,
-    /^(\d{8}|\d{11})$/.test(ruc) && /^9\d{8}$/.test(yape),
+    /^(\d{8}|\d{11})$/.test(ruc) && /^9\d{8}$/.test(yape) && terms,
   ];
 
-  const finish = () => {
-    dispatch({ type: 'seller', seller: { storeName, market, gallery, level, stand, ruc, yape } });
-    router.replace('/account');
+  const save = () => {
+    dispatch({
+      type: 'seller',
+      seller: { type, storeName: storeName.trim(), logo, color, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
+    });
+    if (editing) router.back();
+    else setDone(true);
   };
+
+  const enterSellerMode = (then?: '/seller/new-product') => {
+    dispatch({ type: 'mode', mode: 'seller' });
+    router.replace('/panel');
+    if (then) setTimeout(() => router.push(then), 1300);
+  };
+
+  if (done) return <Success name={storeName} logo={logo} color={color} onPanel={() => enterSellerMode()} onProduct={() => enterSellerMode('/seller/new-product')} />;
+
+  // Portada: lo que gana el comerciante, antes de pedirle datos.
+  if (step === -1) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.brandInk }}>
+        <Header title="" transparent light />
+        <ScrollView contentContainerStyle={{ padding: 22, paddingTop: 0, gap: 16, paddingBottom: insets.bottom + 24 }}>
+          <LogoMark size={64} />
+          <Text style={st.coverKicker}>MODO EMPRENDEDOR</Text>
+          <Text style={st.coverTitle}>Lleva tu stand de Gamarra a todo el Perú</Text>
+          <Text style={st.coverSub}>Hola {user.name.split(' ')[0]}, abre tu tienda gratis en 3 minutos. Usarás la misma cuenta para comprar y vender.</Text>
+          {[
+            ['🎁', '0% de comisión', 'los primeros 3 meses'],
+            ['💸', 'Cobra por Yape en 48 h', 'después de cada entrega'],
+            ['🛵', 'Recogemos en tu stand', 'tú solo empaquetas'],
+            ['🇵🇪', 'Clientes de Lima y provincias', 'sin que suban 7 pisos'],
+          ].map(([e, a, b]) => (
+            <View key={a} style={st.benefit}>
+              <Text style={{ fontSize: 26 }}>{e}</Text>
+              <View><Text style={st.benefitTitle}>{a}</Text><Text style={st.benefitText}>{b}</Text></View>
+            </View>
+          ))}
+          <Button title="Abrir mi tienda gratis" variant="brand" style={{ marginTop: 8 }} onPress={() => setStep(0)} />
+          <Text style={{ color: '#9DB08A', fontSize: 12, textAlign: 'center' }}>Necesitarás: nombre de tu tienda, ubicación del stand, DNI o RUC y tu número de Yape.</Text>
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1 }}>
-      <Header title="Vende en Tomanga" />
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 40 }}>
-        {step === 0 && (
-          <View style={st.hero}>
-            <LogoMark size={56} bg="#fff" />
-            <Text style={st.heroTitle}>Lleva tu stand de Gamarra a todo el Perú</Text>
-            {['0% de comisión los primeros 3 meses', 'Te pagamos por Yape o a tu cuenta en 48 h', 'Nosotros recogemos los pedidos en tu stand', 'Clientes de Lima y provincias, sin subir 7 pisos'].map((t) => (
-              <View key={t} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'stretch' }}>
-                <Ionicons name="checkmark-circle" size={18} color={C.brandDeep} />
-                <Text style={{ color: C.brandInk, flex: 1 }}>{t}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        {/* Progreso */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {['Tienda', 'Ubicación', 'Cobros'].map((l, i) => (
-            <View key={l} style={{ flex: 1, gap: 4 }}>
-              <View style={[st.prog, i <= step && { backgroundColor: C.brandDeep }]} />
-              <Text style={{ fontSize: 11, color: i <= step ? C.brandDeep : C.mute, fontWeight: '700' }}>{i + 1}. {l}</Text>
-            </View>
+      <Header title={editing ? 'Editar mi negocio' : 'Abre tu tienda'} />
+      {/* Progreso */}
+      <View style={st.progressWrap}>
+        <View style={st.track}><Animated.View style={[st.fill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} /></View>
+        <View style={{ flexDirection: 'row' }}>
+          {STEPS.map((l, i) => (
+            <Text key={l} style={[st.stepLabel, i <= step && { color: C.brandDeep }]}>{i < step ? '✓ ' : `${i + 1}. `}{l}</Text>
           ))}
         </View>
+      </View>
 
-        <View style={st.card}>
-          {step === 0 && (
-            <>
-              <F label="Nombre de tu tienda" value={storeName} onChange={setStoreName} placeholder="Ej. Confecciones Rosita" />
-              <Text style={st.label}>¿En qué mercado estás?</Text>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        {step === 0 && (
+          <>
+            <Text style={st.q}>¿Qué tipo de negocio tienes?</Text>
+            {BUSINESS_TYPES.map((b) => {
+              const on = b.id === type;
+              return (
+                <Pressable key={b.id} style={[st.typeCard, on && st.typeOn]} onPress={() => setType(b.id)}>
+                  <Text style={{ fontSize: 30 }}>{b.emoji}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.typeName}>{b.name}</Text>
+                    <Text style={st.typeText}>{b.text}</Text>
+                  </View>
+                  <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.brandDeep : C.mute} />
+                </Pressable>
+              );
+            })}
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <Text style={st.q}>¿Cómo se llama tu tienda?</Text>
+            {/* Vista previa en vivo */}
+            <View style={[st.preview, shadow]}>
+              <View style={[st.pLogo, { backgroundColor: color }]}><Text style={{ fontSize: 28 }}>{logo}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={st.pName} numberOfLines={1}>{storeName.trim() || 'Nombre de tu tienda'}</Text>
+                <Text style={st.pMeta} numberOfLines={1}>⭐ Nueva · {categories.map((c) => CATEGORIES.find((x) => x.id === c)?.name).join(', ') || 'Tus categorías'}</Text>
+              </View>
+              <Text style={st.pFollow}>+ Seguir</Text>
+            </View>
+            <View style={st.card}>
+              <F label="Nombre de la tienda" value={storeName} onChange={setStoreName} placeholder="Ej. Confecciones Kiara" />
+              <Text style={st.label}>Elige un ícono</Text>
+              <View style={st.wrap}>
+                {STORE_LOGOS.map((e) => (
+                  <Pressable key={e} onPress={() => setLogo(e)} style={[st.logoOpt, logo === e && st.logoOn]}><Text style={{ fontSize: 22 }}>{e}</Text></Pressable>
+                ))}
+              </View>
+              <Text style={st.label}>Color de fondo</Text>
+              <View style={st.wrap}>
+                {STORE_COLORS.map((c) => (
+                  <Pressable key={c} onPress={() => setColor(c)} style={[st.color, { backgroundColor: c }, color === c && { borderColor: C.brandDeep }]} accessibilityLabel={`Color ${c}`} />
+                ))}
+              </View>
+              <Text style={st.label}>¿Qué vendes? (elige 1 o más)</Text>
+              <View style={st.wrap}>
+                {CATEGORIES.map((c) => {
+                  const on = categories.includes(c.id);
+                  return <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={on} onPress={() => setCategories(on ? categories.filter((x) => x !== c.id) : [...categories, c.id])} />;
+                })}
+              </View>
+            </View>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <Text style={st.q}>¿Dónde está tu stand?</Text>
+            <Text style={st.help}>Así los clientes que prefieren ir en persona te encuentran sin perderse, y el motorizado sabe dónde recoger.</Text>
+            <View style={st.card}>
+              <Text style={[st.label, { marginTop: 0 }]}>Mercado</Text>
               <View style={st.wrap}>{MARKETS.map((m) => <Chip key={m.id} label={`${m.emoji} ${m.short}`} active={market === m.id} onPress={() => setMarket(m.id)} />)}</View>
-            </>
-          )}
-          {step === 1 && (
-            <>
-              <Text style={st.help}>Así los clientes que prefieren ir en persona te encuentran sin perderse.</Text>
               <F label="Galería o edificio" value={gallery} onChange={setGallery} placeholder="Ej. Galería Guizado" />
-              <Text style={st.label}>Piso o sótano</Text>
-              <View style={st.wrap}>{LEVELS.map((l) => <Chip key={l} label={l} active={level === l} onPress={() => setLevel(l)} />)}</View>
-              <F label="Número de stand" value={stand} onChange={setStand} placeholder="Ej. 104" />
-            </>
-          )}
-          {step === 2 && (
-            <>
-              <F label="RUC (RUS / RER) o DNI" value={ruc} onChange={(v) => setRuc(v.replace(/\D/g, '').slice(0, 11))} placeholder="11 dígitos (o DNI de 8)" numeric />
-              <F label="Celular con Yape / Plin para cobrar" value={yape} onChange={(v) => setYape(v.replace(/\D/g, '').slice(0, 9))} placeholder="9XX XXX XXX" numeric />
-              <Text style={st.help}>Puedes empezar con DNI y formalizarte luego. Te ayudamos a sacar tu RUC en el Nuevo RUS.</Text>
-            </>
-          )}
-        </View>
+              <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.label}>Piso o sótano</Text>
+                  <View style={st.wrap}>{[...LEVELS].reverse().map((l) => <Chip key={l} label={l} active={level === l} onPress={() => setLevel(l)} />)}</View>
+                </View>
+                <View style={{ paddingTop: 34 }}><BuildingMap level={level} width={100} /></View>
+              </View>
+              <F label="Número de stand" value={stand} onChange={setStand} placeholder="Ej. 104 o B-27" />
+              <F label="Referencia (opcional)" value={reference} onChange={setReference} placeholder="Ej. bajando la escalera, a la derecha" />
+            </View>
+          </>
+        )}
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {step > 0 && <Button title="Atrás" variant="outline" style={{ flex: 1 }} onPress={() => setStep(step - 1)} />}
-          <Button
-            title={step < 2 ? 'Continuar' : 'Abrir mi tienda'}
-            style={{ flex: 2 }}
-            disabled={!ok[step]}
-            onPress={() => (step < 2 ? setStep(step + 1) : finish())}
-          />
-        </View>
+        {step === 3 && (
+          <>
+            <Text style={st.q}>¿Cómo te pagamos?</Text>
+            <View style={st.card}>
+              <F label="RUC (RUS / RER) o DNI" value={ruc} onChange={(v) => setRuc(v.replace(/\D/g, '').slice(0, 11))} placeholder="11 dígitos, o DNI de 8" numeric />
+              <F label="Celular con Yape o Plin" value={yape} onChange={(v) => setYape(v.replace(/\D/g, '').slice(0, 9))} placeholder="9XX XXX XXX" numeric />
+              <View style={st.note}>
+                <Ionicons name="information-circle" size={18} color={C.brandDeep} />
+                <Text style={{ flex: 1, fontSize: 12, color: C.brandInk, lineHeight: 17 }}>
+                  Puedes empezar con DNI y formalizarte después: te ayudamos a sacar tu RUC en el Nuevo RUS. Recibes tu dinero 48 h después de cada entrega.
+                </Text>
+              </View>
+              <Pressable style={st.terms} onPress={() => setTerms(!terms)}>
+                <Ionicons name={terms ? 'checkbox' : 'square-outline'} size={22} color={terms ? C.brandDeep : C.mute} />
+                <Text style={{ flex: 1, fontSize: 12.5, color: C.text }}>Acepto las condiciones para vendedores: productos originales, fotos reales y despacho a tiempo.</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
       </ScrollView>
+
+      <View style={[st.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <Button title="Atrás" variant="outline" style={{ flex: 1 }} onPress={() => (step === 0 || (editing && step === 1) ? router.back() : setStep(step - 1))} />
+        <Button
+          title={step < 3 ? 'Continuar' : editing ? 'Guardar cambios' : 'Abrir mi tienda'}
+          style={{ flex: 2 }}
+          disabled={!ok[step]}
+          onPress={() => (step < 3 ? setStep(step + 1) : save())}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Pantalla final: tienda abierta, con animación de celebración. */
+function Success({ name, logo, color, onPanel, onProduct }: { name: string; logo: string; color: string; onPanel: () => void; onProduct: () => void }) {
+  const pop = useState(() => new Animated.Value(0))[0];
+  const ring = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: native }).start();
+    Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1500, easing: Easing.out(Easing.cubic), useNativeDriver: native })).start();
+  }, [pop, ring]);
+  return (
+    <View style={st.success}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', width: 140, height: 140 }}>
+        <Animated.View style={[st.successRing, { opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.8] }) }] }]} />
+        <Animated.View style={[st.successLogo, { backgroundColor: color, transform: [{ scale: pop }] }]}><Text style={{ fontSize: 56 }}>{logo}</Text></Animated.View>
+      </View>
+      <Text style={st.successKicker}>¡TIENDA ABIERTA! 🎉</Text>
+      <Text style={st.successTitle}>{name}</Text>
+      <Text style={st.successText}>Ya eres parte de Tomanga. Publica tu primer producto: las tiendas que publican hoy venden en su primera semana.</Text>
+      <Button title="Publicar mi primer producto" variant="brand" icon="camera" style={{ alignSelf: 'stretch' }} onPress={onProduct} />
+      <Pressable onPress={onPanel} style={{ padding: 12 }}><Text style={{ color: C.brand, fontWeight: '800' }}>Ir a mi panel</Text></Pressable>
     </View>
   );
 }
@@ -110,12 +266,41 @@ function F({ label, value, onChange, placeholder, numeric }: { label: string; va
 }
 
 const st = StyleSheet.create({
-  hero: { backgroundColor: C.brand, borderRadius: R.lg, padding: 18, alignItems: 'center', gap: 8 },
-  heroTitle: { fontSize: 20, fontWeight: '900', color: C.brandInk, textAlign: 'center', marginBottom: 4 },
-  prog: { height: 5, borderRadius: 3, backgroundColor: C.border },
-  card: { backgroundColor: C.white, borderRadius: R.lg, padding: 14, gap: 4 },
-  label: { fontSize: 13, fontWeight: '700', color: C.text, marginTop: 10, marginBottom: 6 },
-  help: { fontSize: 12, color: C.sub, lineHeight: 17 },
+  coverKicker: { color: C.brand, fontWeight: '900', letterSpacing: 1, fontSize: 12, marginTop: 6 },
+  coverTitle: { color: C.white, fontSize: 30, fontWeight: '900', lineHeight: 34 },
+  coverSub: { color: '#C9D6B5', fontSize: 15, lineHeight: 21 },
+  benefit: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: R.md, padding: 12 },
+  benefitTitle: { color: C.white, fontWeight: '900', fontSize: 15 },
+  benefitText: { color: '#C9D6B5', fontSize: 12.5 },
+  progressWrap: { backgroundColor: C.white, paddingHorizontal: 14, paddingBottom: 10, gap: 6 },
+  track: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: C.brandDark },
+  stepLabel: { flex: 1, fontSize: 11, fontWeight: '700', color: C.mute },
+  q: { fontSize: 21, fontWeight: '900', color: C.text },
+  help: { fontSize: 13, color: C.sub, lineHeight: 18, marginTop: -6 },
+  typeCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.white, borderRadius: R.lg, padding: 14, borderWidth: 2, borderColor: 'transparent' },
+  typeOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
+  typeName: { fontWeight: '900', fontSize: 15.5, color: C.text },
+  typeText: { fontSize: 12.5, color: C.sub, marginTop: 2, lineHeight: 17 },
+  card: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.lg, padding: 12 },
+  pLogo: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  pName: { fontWeight: '900', fontSize: 16, color: C.text },
+  pMeta: { fontSize: 12, color: C.sub, marginTop: 2 },
+  pFollow: { fontWeight: '800', color: C.brandDeep, fontSize: 12, borderWidth: 1.5, borderColor: C.brandDeep, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  label: { fontSize: 13, fontWeight: '700', color: C.text, marginTop: 12, marginBottom: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 44, fontSize: 15, color: C.text },
+  logoOpt: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg, borderWidth: 2, borderColor: 'transparent' },
+  logoOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
+  color: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: C.white },
+  input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 46, fontSize: 15, color: C.text },
+  note: { flexDirection: 'row', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 14 },
+  terms: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 14 },
+  bottom: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.border },
+  success: { flex: 1, backgroundColor: C.brandInk, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
+  successRing: { position: 'absolute', width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: C.brand },
+  successLogo: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: C.brand },
+  successKicker: { color: C.brand, fontWeight: '900', letterSpacing: 1, marginTop: 8 },
+  successTitle: { color: C.white, fontSize: 28, fontWeight: '900', textAlign: 'center' },
+  successText: { color: '#C9D6B5', textAlign: 'center', lineHeight: 20, marginBottom: 10 },
 });

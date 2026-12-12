@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid } from '../components/ProductCard';
 import { Chip, Empty } from '../components/ui';
-import { CATEGORIES, MARKETS, SEARCH_TRENDS, getStore, type MarketId } from '../data/catalog';
+import { CATEGORIES, MARKETS, SEARCH_TRENDS, type MarketId } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 
@@ -23,7 +23,7 @@ const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 export default function Search() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ q?: string; category?: string }>();
-  const { s, allProducts, product } = useStore();
+  const { s, allProducts, product, storeOf } = useStore();
   const [q, setQ] = useState(params.q ?? '');
   const [category, setCategory] = useState<string | undefined>(params.category);
   const [market, setMarket] = useState<MarketId | undefined>();
@@ -37,7 +37,7 @@ export default function Search() {
   const results = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
     const list = allProducts.filter((p) => {
-      const st = getStore(p.store);
+      const st = storeOf(p.store);
       const hay = norm(`${p.title} ${p.category} ${CATEGORIES.find((c) => c.id === p.category)?.name ?? ''} ${st?.name ?? ''}`);
       return (
         words.every((w) => hay.includes(w) || (w.endsWith('s') && hay.includes(w.slice(0, -1)))) &&
@@ -53,7 +53,7 @@ export default function Search() {
     if (sort === 'priceAsc') sorted.sort((a, b) => a.price - b.price);
     if (sort === 'priceDesc') sorted.sort((a, b) => b.price - a.price);
     return sorted;
-  }, [q, category, market, sort, wholesale, express, peru, allProducts]);
+  }, [q, category, market, sort, wholesale, express, peru, allProducts, storeOf]);
 
   return (
     <View style={{ flex: 1 }}>

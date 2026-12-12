@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductImage } from '../components/ProductCard';
 import { Button, Empty, Header } from '../components/ui';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, PAYMENTS, SHIP_METHODS, type PaymentId, type ShipMethod } from '../data/peru';
+import { useAuth } from '../lib/auth';
 import { useCartTotals, useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { etaLabel, newOrderId, soles, unitPrice } from '../lib/utils';
@@ -14,7 +15,8 @@ export default function Checkout() {
   const insets = useSafeAreaInsets();
   const { s, dispatch, product } = useStore();
   const t = useCartTotals();
-  const [name, setName] = useState(s.address?.name ?? '');
+  const { user } = useAuth();
+  const [name, setName] = useState(s.address?.name || user?.name || '');
   const [phone, setPhone] = useState(s.address?.phone ?? '');
   const [department, setDepartment] = useState(s.address?.department ?? 'Lima');
   const [district, setDistrict] = useState(s.address?.district ?? '');
@@ -33,6 +35,9 @@ export default function Checkout() {
   const total = Math.max(0, t.subtotal - t.coupon + shipping);
   const valid = name.trim().length > 1 && /^9\d{8}$/.test(phone) && (method.id === 'pickup' || (district.trim() && line.trim()));
   const pays = useMemo(() => PAYMENTS.filter((p) => p.id !== 'cod' || isLima), [isLima]);
+
+  // Se puede mirar sin cuenta, pero para pagar hay que entrar (como en Temu).
+  if (!user) return <Redirect href="/login?next=/checkout" />;
 
   if (lines.length === 0) return (
     <View style={{ flex: 1 }}><Header title="Pagar" /><Empty icon="cart-outline" title="No hay productos seleccionados" text="Selecciona productos en tu carrito." action="Ir al carrito" onAction={() => router.replace('/cart')} /></View>

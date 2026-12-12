@@ -80,7 +80,7 @@ export function SectionTitle({ title, action, onAction, icon }: { title: string;
 }
 
 /** Cabecera simple para pantallas internas (con botón atrás). */
-export function Header({ title, right, transparent }: { title?: string; right?: React.ReactNode; transparent?: boolean }) {
+export function Header({ title, right, transparent, light }: { title?: string; right?: React.ReactNode; transparent?: boolean; light?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.header, { paddingTop: insets.top + 6 }, transparent && { backgroundColor: 'transparent', borderBottomWidth: 0 }]}>
@@ -90,9 +90,9 @@ export function Header({ title, right, transparent }: { title?: string; right?: 
         style={s.headerBtn}
         accessibilityLabel="Volver"
       >
-        <Ionicons name="chevron-back" size={24} color={C.text} />
+        <Ionicons name="chevron-back" size={24} color={light ? C.white : C.text} />
       </Pressable>
-      <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
+      <Text style={[s.headerTitle, light && { color: C.white }]} numberOfLines={1}>{title}</Text>
       <View style={{ minWidth: 38, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );

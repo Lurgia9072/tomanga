@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensio
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper } from '../../components/ui';
-import { getMarket, getStore } from '../../data/catalog';
+import { getMarket } from '../../data/catalog';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
@@ -19,7 +19,7 @@ const REVIEWS = [
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { s, dispatch, product, allProducts } = useStore();
+  const { s, dispatch, product, allProducts, storeOf } = useStore();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const p = product(id);
@@ -37,7 +37,7 @@ export default function ProductScreen() {
 
   if (!p) return (<View style={{ flex: 1 }}><Header title="Producto" /><Empty icon="alert-circle-outline" title="No encontrado" text="Este producto ya no está disponible." /></View>);
 
-  const store = getStore(p.store);
+  const store = storeOf(p.store);
   const market = store ? getMarket(store.market) : null;
   const imgW = Math.min(width, 520);
   const fav = s.favorites.includes(p.id);

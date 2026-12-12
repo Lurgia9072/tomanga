@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ColorValue } from 'react-native';
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useStore } from '../../lib/store';
 import { C } from '../../lib/theme';
@@ -16,7 +17,8 @@ const icon = (on: Icon, off: Icon) =>
 export default function TabsLayout() {
   const { s } = useStore();
   const count = s.cart.reduce((n, l) => n + l.qty, 0);
-  const seller = s.mode === 'seller';
+  // En modo Emprendedor se usa la navegación del vendedor.
+  if (s.hydrated && s.mode === 'seller' && s.seller) return <Redirect href="/panel" />;
   return (
     <Tabs
       screenOptions={{
@@ -37,7 +39,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="account"
-        options={{ title: seller ? 'Mi tienda' : 'Tú', tabBarIcon: seller ? icon('briefcase', 'briefcase-outline') : icon('person', 'person-outline') }}
+        options={{ title: 'Tú', tabBarIcon: icon('person', 'person-outline') }}
       />
     </Tabs>
   );

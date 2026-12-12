@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Chip, Header } from '../../components/ui';
+import { SellerHeader } from '../../components/SellerHeader';
+import { Button, Chip } from '../../components/ui';
+import { MY_STORE_ID, useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { soles } from '../../lib/utils';
 
@@ -16,14 +18,28 @@ const INITIAL: { id: string; buyer: string; city: string; items: string; total: 
 
 /** Flujo del vendedor: confirma → empaqueta → el motorizado de Tomanga recoge en el stand. */
 export default function SellerOrders() {
-  const [orders, setOrders] = useState(INITIAL);
+  const { s, product } = useStore();
+  // Pedidos reales hechos en esta app a productos de mi tienda + pedidos de ejemplo.
+  const [orders, setOrders] = useState(() => [
+    ...s.orders.flatMap((o) => {
+      const mine = o.lines.filter((l) => product(l.productId)?.store === MY_STORE_ID);
+      if (!mine.length) return [];
+      return [{
+        id: o.id, buyer: s.address?.name ?? 'Cliente', city: o.address, status: 'nuevo' as St,
+        items: mine.map((l) => `${l.qty} × ${product(l.productId)?.title ?? ''}`).join(', '),
+        total: mine.reduce((n, l) => n + l.unit * l.qty, 0),
+        method: o.method === 'express' ? 'Express hoy' : o.method === 'agency' ? 'Agencia' : o.method === 'pickup' ? 'Recojo' : 'Estándar',
+      }];
+    }),
+    ...INITIAL,
+  ]);
   const [tab, setTab] = useState<St>('nuevo');
   const list = orders.filter((o) => o.status === tab);
   const set = (id: string, status: St) => setOrders(orders.map((o) => (o.id === id ? { ...o, status } : o)));
 
   return (
     <View style={{ flex: 1 }}>
-      <Header title="Pedidos" />
+      <SellerHeader title="Ventas" subtitle="Empaqueta y nosotros recogemos en tu stand" />
       <View style={{ flexDirection: 'row', gap: 8, padding: 12 }}>
         <Chip label={`Por preparar (${orders.filter((o) => o.status === 'nuevo').length})`} active={tab === 'nuevo'} onPress={() => setTab('nuevo')} />
         <Chip label={`Listos (${orders.filter((o) => o.status === 'listo').length})`} active={tab === 'listo'} onPress={() => setTab('listo')} />

@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { Button, Empty, SectionTitle, Stepper } from '../../components/ui';
-import { getStore } from '../../data/catalog';
 import { FREE_SHIPPING_FROM } from '../../data/peru';
 import { useCartTotals, useStore, type CartLine } from '../../lib/store';
 import { C, R } from '../../lib/theme';
@@ -12,7 +11,7 @@ import { nextTier, soles, unitPrice } from '../../lib/utils';
 
 export default function Cart() {
   const insets = useSafeAreaInsets();
-  const { s, dispatch, product, allProducts } = useStore();
+  const { s, dispatch, product, allProducts, storeOf } = useStore();
   const t = useCartTotals();
   const allSelected = s.cart.length > 0 && s.cart.every((l) => l.selected);
   const missing = Math.max(0, FREE_SHIPPING_FROM - t.subtotal);
@@ -55,7 +54,7 @@ export default function Cart() {
             </View>
 
             {Object.entries(groups).map(([storeId, lines]) => {
-              const store = getStore(storeId);
+              const store = storeOf(storeId);
               return (
                 <View key={storeId} style={st.group}>
                   <Pressable style={st.groupHead} onPress={() => router.push(`/store/${storeId}`)}>
