@@ -38,7 +38,7 @@ export default function StoreScreen() {
             </View>
           </View>
           <View style={st.stats}>
-            {[[`${store.rating}`, 'Calificación'], [compact(store.sales), 'Ventas'], [compact(store.followers + (following ? 1 : 0)), 'Seguidores'], [`${store.responseMin} min`, 'Responde']].map(([v, l]) => (
+            {[[`${store.rating}`, 'Calificación'], [compact(store.sales), 'Ventas'], [compact(store.followers + (following ? 1 : 0)), 'Seguidores'], [`${store.since}`, 'Desde']].map(([v, l]) => (
               <View key={l} style={{ alignItems: 'center', flex: 1 }}>
                 <Text style={st.statV}>{v}</Text><Text style={st.statL}>{l}</Text>
               </View>

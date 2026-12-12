@@ -36,6 +36,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
   plugins: [
     'expo-router',
+    // Búsqueda por foto (cámara y galería).
+    ['expo-image-picker', {
+      photosPermission: 'Tomanga usa tus fotos para buscar productos parecidos.',
+      cameraPermission: 'Tomanga usa la cámara para buscar productos con una foto.',
+      microphonePermission: false,
+    }],
     ['expo-splash-screen', { backgroundColor: '#B9D175', image: './assets/splash-icon.png', imageWidth: 180 }],
     // Login nativo con Google (necesita un development build, no funciona en Expo Go).
     ...(iosUrlScheme ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, object]] : ['@react-native-google-signin/google-signin']),

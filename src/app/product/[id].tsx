@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
+import { SearchBar } from '../../components/SearchBar';
 import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper } from '../../components/ui';
 import { getMarket } from '../../data/catalog';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
@@ -14,7 +15,7 @@ import { compact, discount, etaLabel, minQty, nextTier, saleType, soles, tierRan
 const REVIEWS = [
   { name: 'Milagros R.', city: 'Arequipa', stars: 5, text: 'Llegó en 2 días a la agencia Shalom. La tela es gruesa, mucho mejor que lo que pedí antes del extranjero.' },
   { name: 'Jorge Q.', city: 'Lima - SJL', stars: 5, text: 'Pedí en la mañana y llegó en la tarde. Compré por docena para mi tienda, buen precio.' },
-  { name: 'Rosa M.', city: 'Huancayo', stars: 4, text: 'Talla exacta, la vendedora respondió rápido por chat.' },
+  { name: 'Rosa M.', city: 'Huancayo', stars: 4, text: 'Talla exacta, llegó bien empacado y a tiempo.' },
 ];
 
 export default function ProductScreen() {
@@ -66,8 +67,7 @@ export default function ProductScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Header
-        title=""
-        transparent
+        middle={<SearchBar compact />}
         right={
           <View style={{ flexDirection: 'row', gap: 4 }}>
             <Pressable hitSlop={8} onPress={() => dispatch({ type: 'fav', productId: p.id })} style={st.hBtn} accessibilityLabel="Favorito">
@@ -255,9 +255,6 @@ export default function ProductScreen() {
       <View style={[st.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <Pressable style={st.bIcon} onPress={() => store && router.push(`/store/${store.id}`)}>
           <Ionicons name="storefront-outline" size={22} color={C.text} /><Text style={st.bIconText}>Tienda</Text>
-        </Pressable>
-        <Pressable style={st.bIcon} onPress={() => setToast('Chat con la tienda (próximamente)')}>
-          <Ionicons name="chatbubble-ellipses-outline" size={22} color={C.text} /><Text style={st.bIconText}>Chat</Text>
         </Pressable>
         <Button title="Al carrito" variant="brand" style={{ flex: 1 }} onPress={() => setSheet('cart')} />
         <Button title="Comprar" variant="deal" style={{ flex: 1 }} onPress={() => setSheet('buy')} />

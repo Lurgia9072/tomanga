@@ -95,7 +95,7 @@ export default function Markets() {
                 </View>
               </View>
               <View style={{ flexDirection: 'row', gap: 14 }}>
-                <Text style={st.small}><Ionicons name="time-outline" size={12} /> Responde en ~{x.responseMin} min</Text>
+                <Text style={st.small}><Ionicons name="time-outline" size={12} /> {x.ships}</Text>
                 <Text style={st.small}><Ionicons name="paper-plane-outline" size={12} /> {x.ships}</Text>
               </View>
             </Pressable>

@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid } from '../components/ProductCard';
 import { Chip, Empty } from '../components/ui';
@@ -23,7 +24,7 @@ const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export default function Search() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ q?: string; category?: string }>();
+  const params = useLocalSearchParams<{ q?: string; category?: string; foto?: string }>();
   const { s, allProducts, product, storeOf } = useStore();
   const [q, setQ] = useState(params.q ?? '');
   const [category, setCategory] = useState<string | undefined>(params.category);
@@ -32,8 +33,33 @@ export default function Search() {
   const [wholesale, setWholesale] = useState(false);
   const [express, setExpress] = useState(false);
   const [peru, setPeru] = useState(false);
+  // Búsqueda por foto
+  const [photoSheet, setPhotoSheet] = useState(params.foto === '1');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [photoError, setPhotoError] = useState('');
 
-  const searching = q.trim().length > 0 || !!category || !!market || wholesale || express || peru;
+  const pickPhoto = async (source: 'camera' | 'gallery') => {
+    setPhotoError('');
+    try {
+      if (source === 'camera' && Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) { setPhotoError('Activa el permiso de cámara en los ajustes del celular.'); return; }
+      }
+      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: true };
+      const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      if (res.canceled || !res.assets?.[0]) return;
+      setPhoto(res.assets[0].uri);
+      setPhotoSheet(false);
+      setQ('');
+      setScanning(true);
+      setTimeout(() => setScanning(false), 1800);
+    } catch {
+      setPhotoError('No pudimos abrir la cámara. Prueba eligiendo una foto de tu galería.');
+    }
+  };
+
+  const searching = q.trim().length > 0 || !!category || !!market || wholesale || express || peru || !!photo;
 
   const results = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
@@ -50,11 +76,11 @@ export default function Search() {
       );
     });
     const sorted = [...list];
-    if (sort === 'sold') sorted.sort((a, b) => b.sold - a.sold);
+    if (sort === 'sold' || (photo && sort === 'relevance')) sorted.sort((a, b) => b.sold - a.sold);
     if (sort === 'priceAsc') sorted.sort((a, b) => a.price - b.price);
     if (sort === 'priceDesc') sorted.sort((a, b) => b.price - a.price);
     return sorted;
-  }, [q, category, market, sort, wholesale, express, peru, allProducts, storeOf]);
+  }, [q, category, market, sort, wholesale, express, peru, photo, allProducts, storeOf]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -66,19 +92,30 @@ export default function Search() {
           <Ionicons name="search" size={18} color={C.sub} />
           <TextInput
             value={q}
-            onChangeText={setQ}
-            autoFocus={!params.category}
+            onChangeText={(v) => { setQ(v); if (v) setPhoto(null); }}
+            autoFocus={!params.category && params.foto !== '1'}
             placeholder="¿Qué buscas hoy?"
             placeholderTextColor={C.mute}
             style={st.inputText}
             returnKeyType="search"
           />
           {q.length > 0 && <Pressable onPress={() => setQ('')} hitSlop={8}><Ionicons name="close-circle" size={18} color={C.mute} /></Pressable>}
+          <Pressable onPress={() => setPhotoSheet(true)} style={st.cam} hitSlop={6} accessibilityLabel="Buscar con una foto">
+            <Ionicons name="camera-outline" size={18} color={C.white} />
+          </Pressable>
         </View>
       </View>
 
       {!searching ? (
         <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+          <Pressable style={st.photoCard} onPress={() => setPhotoSheet(true)}>
+            <View style={st.photoIcon}><Ionicons name="camera" size={22} color={C.white} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '900', color: C.brandInk }}>Busca con una foto</Text>
+              <Text style={{ fontSize: 12, color: C.sub }}>¿Viste algo en Instagram, TikTok o en la calle? Súbelo y te mostramos dónde lo venden.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={C.brandDeep} />
+          </Pressable>
           <Text style={st.h}>🔥 Lo que más buscan</Text>
           <View style={st.wrap}>
             {SEARCH_TRENDS.map((t, i) => (
@@ -125,8 +162,9 @@ export default function Search() {
             )}
           </View>
           <ScrollView contentContainerStyle={{ paddingVertical: 12, paddingBottom: 40 }}>
-            <Text style={{ paddingHorizontal: 14, marginBottom: 10, color: C.sub, fontSize: 12 }}>{results.length} resultados</Text>
-            {results.length ? (
+            {photo && <PhotoHeader uri={photo} scanning={scanning} onChange={() => setPhotoSheet(true)} onClear={() => setPhoto(null)} />}
+            {!(photo && scanning) && <Text style={{ paddingHorizontal: 14, marginBottom: 10, color: C.sub, fontSize: 12 }}>{photo ? `${results.length} productos parecidos · elige una categoría para afinar` : `${results.length} resultados`}</Text>}
+            {photo && scanning ? null : results.length ? (
               <ProductGrid products={results} />
             ) : (
               <Empty icon="search-outline" title="No encontramos eso" text="Prueba con otra palabra o quita algún filtro. Cada semana se suman nuevas tiendas de Gamarra." />
@@ -134,11 +172,85 @@ export default function Search() {
           </ScrollView>
         </>
       )}
+
+      {/* Elegir cómo subir la foto */}
+      <Modal visible={photoSheet} transparent animationType="slide" onRequestClose={() => setPhotoSheet(false)}>
+        <Pressable style={st.sheetBg} onPress={() => setPhotoSheet(false)} />
+        <View style={[st.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Text style={[st.h, { flex: 1, marginTop: 0 }]}>Buscar con una foto</Text>
+            <Pressable onPress={() => setPhotoSheet(false)} hitSlop={10}><Ionicons name="close" size={24} color={C.sub} /></Pressable>
+          </View>
+          <Text style={{ color: C.sub, fontSize: 13, lineHeight: 18 }}>Toma una foto a una prenda o producto, o usa una captura de pantalla. Te mostramos productos parecidos de Gamarra, Mesa Redonda y más.</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+            <Pressable style={st.srcBtn} onPress={() => pickPhoto('camera')}>
+              <Ionicons name="camera" size={28} color={C.brandDeep} />
+              <Text style={st.srcText}>Tomar foto</Text>
+            </Pressable>
+            <Pressable style={st.srcBtn} onPress={() => pickPhoto('gallery')}>
+              <Ionicons name="images" size={28} color={C.brandDeep} />
+              <Text style={st.srcText}>Elegir de galería</Text>
+            </Pressable>
+          </View>
+          {!!photoError && <Text style={{ color: C.price, fontSize: 12, marginTop: 10 }}>{photoError}</Text>}
+          <View style={st.tips}>
+            {['Un solo producto por foto', 'Buena luz, sin filtros', 'Funciona con capturas de pantalla'].map((t) => (
+              <Text key={t} style={{ fontSize: 12, color: C.sub }}><Ionicons name="checkmark-circle" size={12} color={C.brandDark} /> {t}</Text>
+            ))}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+/** Foto buscada + animación de escaneo mientras se buscan parecidos. */
+function PhotoHeader({ uri, scanning, onChange, onClear }: { uri: string; scanning: boolean; onChange: () => void; onClear: () => void }) {
+  const line = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (!scanning) return;
+    const loop = Animated.loop(Animated.timing(line, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' }));
+    line.setValue(0);
+    loop.start();
+    return () => loop.stop();
+  }, [scanning, line]);
+  const size = scanning ? 180 : 64;
+
+  return (
+    <View style={[st.photoHead, scanning && { flexDirection: 'column', paddingVertical: 24 }]}>
+      <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', backgroundColor: C.border }}>
+        <Image source={{ uri }} style={{ width: size, height: size }} />
+        {scanning && (
+          <Animated.View style={[st.scanLine, { transform: [{ translateY: line.interpolate({ inputRange: [0, 1], outputRange: [0, size - 4] }) }] }]} />
+        )}
+      </View>
+      {scanning ? (
+        <Text style={{ marginTop: 14, fontWeight: '800', color: C.brandInk }}>Buscando productos parecidos…</Text>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '900', color: C.text }}>Resultados por foto</Text>
+          <View style={{ flexDirection: 'row', gap: 14, marginTop: 6 }}>
+            <Pressable onPress={onChange} hitSlop={6}><Text style={st.link}>Cambiar foto</Text></Pressable>
+            <Pressable onPress={onClear} hitSlop={6}><Text style={[st.link, { color: C.sub }]}>Quitar</Text></Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const st = StyleSheet.create({
+  cam: { backgroundColor: C.brandDeep, width: 40, height: 30, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
+  photoCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.brandSoft, borderRadius: R.lg, padding: 12, marginBottom: 6 },
+  photoIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.brandDeep, alignItems: 'center', justifyContent: 'center' },
+  photoHead: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, marginHorizontal: 12, marginBottom: 12, borderRadius: R.lg, padding: 12 },
+  scanLine: { position: 'absolute', left: 0, right: 0, top: 0, height: 4, backgroundColor: C.brand, shadowColor: C.brand, shadowOpacity: 0.9, shadowRadius: 8 },
+  link: { color: C.brandDeep, fontWeight: '800', fontSize: 13 },
+  sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  srcBtn: { flex: 1, alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.brandDark, backgroundColor: C.brandSoft, borderRadius: R.lg, paddingVertical: 18 },
+  srcText: { fontWeight: '800', color: C.brandInk },
+  tips: { gap: 4, marginTop: 14 },
   head: { backgroundColor: C.brand, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingBottom: 10 },
   input: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.white, borderRadius: R.pill, height: 42, paddingHorizontal: 14, borderWidth: 2, borderColor: C.brandDeep },
   inputText: { flex: 1, fontSize: 15, color: C.text, outlineStyle: 'none' } as object,

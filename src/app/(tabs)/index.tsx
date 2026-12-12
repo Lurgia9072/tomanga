@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SearchBar } from '../../components/SearchBar';
 import { Logo } from '../../components/Logo';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { Button, Chip, Countdown, SectionTitle } from '../../components/ui';
@@ -48,11 +49,7 @@ export default function Home() {
             </Pressable>
           </View>
         </View>
-        <Pressable style={st.search} onPress={() => router.push('/search')} accessibilityRole="search">
-          <Ionicons name="search" size={18} color={C.sub} />
-          <Text style={st.searchText} numberOfLines={1}>{'Busca “polo pima”, “jean”, “peluche”...'}</Text>
-          <View style={st.searchBtn}><Ionicons name="camera-outline" size={18} color={C.white} /></View>
-        </Pressable>
+        <SearchBar />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false} stickyHeaderIndices={[7]}>
@@ -207,9 +204,6 @@ const st = StyleSheet.create({
   top: { backgroundColor: C.brand, paddingHorizontal: 14, paddingBottom: 12, gap: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: R.pill, height: 44, paddingLeft: 14, paddingRight: 4, gap: 8, borderWidth: 2, borderColor: C.brandDeep },
-  searchText: { flex: 1, color: C.mute, fontSize: 14 },
-  searchBtn: { backgroundColor: C.brandDeep, width: 46, height: 34, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center' },
   trust: { gap: 14, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: C.brandSoft },
   trustItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   trustText: { fontSize: 12, color: C.brandDeep, fontWeight: '700' },
