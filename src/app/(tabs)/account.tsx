@@ -22,6 +22,8 @@ export default function Account() {
 
   const rows: { icon: IconName; label: string; detail?: string; onPress: () => void }[] = [
     { icon: 'notifications-outline', label: 'Notificaciones', detail: `${s.notifications.filter((n) => !n.read).length || ''}`, onPress: () => router.push('/notifications') },
+    { icon: 'location-outline', label: 'Mi ubicación', detail: s.location ? (s.location.district ?? s.location.department) : 'Elegir', onPress: () => router.push('/location') },
+    { icon: 'options-outline', label: 'Ajustes de notificaciones', detail: '', onPress: () => router.push('/notification-settings') },
     { icon: 'heart-outline', label: 'Favoritos', detail: `${s.favorites.length}`, onPress: () => router.push('/favorites') },
     { icon: 'storefront-outline', label: 'Tiendas que sigo', detail: `${s.following.length}`, onPress: () => router.push('/markets') },
     { icon: 'location-outline', label: 'Mis direcciones', detail: s.address?.district || 'Agregar', onPress: () => router.push('/checkout') },

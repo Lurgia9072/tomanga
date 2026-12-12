@@ -33,11 +33,15 @@ export default function OrderScreen() {
           <View style={st.success}>
             <Ionicons name="checkmark-circle" size={44} color={C.brandDeep} />
             <Text style={st.successTitle}>¡Pedido confirmado!</Text>
-            <Text style={{ color: C.brandInk, textAlign: 'center' }}>Te avisaremos por WhatsApp en cada paso.</Text>
+            <Text style={{ color: C.brandInk, textAlign: 'center' }}>Te avisaremos en Tomanga, por correo y WhatsApp en cada paso.</Text>
           </View>
         )}
         <View style={st.block}>
-          <Text style={st.eta}>Llega: {m.maxDays === 0 ? shortDate(from) : etaLabel(m.minDays, m.maxDays)}</Text>
+          <Text style={st.eta}>
+            {o.status === 'entregado' ? '✓ Entregado' : o.etaMin
+              ? `Llega: ${shortDate(new Date(o.etaMin)) === shortDate(new Date(o.etaMax ?? o.etaMin)) ? shortDate(new Date(o.etaMin)) : `${shortDate(new Date(o.etaMin))} – ${shortDate(new Date(o.etaMax!))}`}`
+              : `Llega: ${m.maxDays === 0 ? shortDate(from) : etaLabel(m.minDays, m.maxDays)}`}
+          </Text>
           <Text style={st.small}>{m.name} · {o.address}</Text>
           <View style={{ marginTop: 14 }}>
             {STEPS.map((x, i) => {

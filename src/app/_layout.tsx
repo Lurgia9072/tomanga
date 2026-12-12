@@ -36,6 +36,8 @@ function AppStack() {
           <Stack.Screen name="orders" />
           <Stack.Screen name="favorites" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="location" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="notification-settings" />
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="checkout" />
           <Stack.Screen name="seller/onboarding" />

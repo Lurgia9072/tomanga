@@ -73,6 +73,6 @@ registrarse como vendedor, publicar productos), y los datos se guardan en el tel
 productos usan íconos en lugar de fotos y los pagos son simulados. Para producción hay que
 conectar un backend, una pasarela de pagos y los couriers: ver `docs/ARQUITECTURA.md`.
 
-## Búsqueda por foto y notificaciones
+## Notificaciones, ubicación, recomendaciones y foto
 
-Ver [docs/VISION_Y_NOTIFICACIONES.md](docs/VISION_Y_NOTIFICACIONES.md): cómo activar Google Vision (Cloud Functions) y cómo funcionan la bandeja y los avisos push.
+Ver [docs/NOTIFICACIONES.md](docs/NOTIFICACIONES.md): cómo activar Google Vision (Cloud Functions) y cómo funcionan la bandeja y los avisos push.

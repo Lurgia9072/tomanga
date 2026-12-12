@@ -43,6 +43,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       microphonePermission: false,
     }],
     // Avisos (ofertas, regalos, pedidos). Ícono blanco y color de marca en Android.
+    // Ubicación: tiendas cercanas y fecha de entrega.
+    ['expo-location', { locationWhenInUsePermission: 'Tomanga usa tu ubicación para mostrarte tiendas cercanas y cuándo llega tu pedido.' }],
     ['expo-notifications', { color: '#B9D175', defaultChannel: 'ofertas' }],
     ['expo-splash-screen', { backgroundColor: '#B9D175', image: './assets/splash-icon.png', imageWidth: 180 }],
     // Login nativo con Google (necesita un development build, no funciona en Expo Go).

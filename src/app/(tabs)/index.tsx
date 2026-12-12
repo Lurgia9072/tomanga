@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchBar } from '../../components/SearchBar';
+import { estimateDelivery, kmToMarket } from '../../lib/delivery';
+import { rankForYou } from '../../lib/foryou';
 import { Logo } from '../../components/Logo';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { Button, Chip, Countdown, SectionTitle } from '../../components/ui';
@@ -24,16 +26,23 @@ const FEEDS = [
 
 export default function Home() {
   const insets = useSafeAreaInsets();
-  const { s, dispatch, allProducts } = useStore();
+  const { s, dispatch, allProducts, now } = useStore();
   const [feed, setFeed] = useState<(typeof FEEDS)[number]['id']>('all');
   const showWelcome = s.hydrated && !s.couponClaimed;
   const unread = s.notifications.filter((n) => !n.read).length;
 
   const flash = allProducts.filter((p) => p.tags.includes('flash'));
   const products = useMemo(
-    () => (feed === 'all' ? allProducts : allProducts.filter((p) => p.tags.includes(feed))),
-    [feed, allProducts],
+    () => (feed === 'all' ? rankForYou(allProducts, s.interest) : allProducts.filter((p) => p.tags.includes(feed))),
+    [feed, allProducts, s.interest],
   );
+  // Mercados ordenados por cercanía al cliente, con su tiempo de entrega.
+  const loc = s.location;
+  const markets = useMemo(
+    () => MARKETS.map((m) => ({ m, km: kmToMarket(m.id, loc), eta: estimateDelivery([m.id], loc, now) })).sort((a, b) => (a.km ?? 0) - (b.km ?? 0)),
+    [loc, now],
+  );
+  const bestEta = markets[0]?.eta;
 
   return (
     <View style={{ flex: 1 }}>
@@ -55,6 +64,13 @@ export default function Home() {
           </View>
         </View>
         <SearchBar />
+        <Pressable style={st.locBar} onPress={() => router.push('/location')} accessibilityLabel="Cambiar ubicación de entrega">
+          <Ionicons name="location" size={14} color={C.brandInk} />
+          <Text style={st.locText} numberOfLines={1}>
+            {loc ? <>Entregar en <Text style={{ fontWeight: '900' }}>{loc.district ?? loc.department}</Text>{bestEta ? ` · ${bestEta.title.toLowerCase()}` : ''}</> : 'Elige tu ubicación para ver cuándo te llega'}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={C.brandInk} />
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false} stickyHeaderIndices={[7]}>
@@ -140,14 +156,18 @@ export default function Home() {
 
         {/* 5. Mercados */}
         <View>
-          <SectionTitle title="Compra por mercado" icon="📍" action="Ver todos" onAction={() => router.push('/markets')} />
+          <SectionTitle title={loc ? 'Mercados cerca de ti' : 'Compra por mercado'} icon="📍" action="Ver todos" onAction={() => router.push('/markets')} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 14 }}>
-            {MARKETS.map((m) => (
+            {markets.map(({ m, km, eta }) => (
               <Pressable key={m.id} style={[st.market, { backgroundColor: m.color }]} onPress={() => router.push({ pathname: '/markets', params: { market: m.id } })}>
                 <Text style={{ fontSize: 30 }}>{m.emoji}</Text>
                 <Text style={st.marketName}>{m.short}</Text>
                 <Text style={st.marketSpec} numberOfLines={2}>{m.specialty}</Text>
-                <Text style={st.marketCount}>{m.stores.toLocaleString('es-PE')} tiendas</Text>
+                {loc && km !== undefined ? (
+                  <Text style={st.marketCount}>{km < 10 ? km.toFixed(1) : Math.round(km)} km · {eta.title.replace('Llega ', '')}</Text>
+                ) : (
+                  <Text style={st.marketCount}>{m.stores.toLocaleString('es-PE')} tiendas</Text>
+                )}
               </Pressable>
             ))}
           </ScrollView>
@@ -209,6 +229,8 @@ const st = StyleSheet.create({
   top: { backgroundColor: C.brand, paddingHorizontal: 14, paddingBottom: 12, gap: 10 },
   bellBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.price, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: C.brand },
   bellBadgeText: { color: C.white, fontSize: 10, fontWeight: '900' },
+  locBar: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
+  locText: { flex: 1, fontSize: 12.5, color: C.brandInk },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.55)', alignItems: 'center', justifyContent: 'center' },
   trust: { gap: 14, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: C.brandSoft },

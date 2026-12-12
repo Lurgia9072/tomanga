@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { getStore, PRODUCTS, type MarketId, type Product, type Store } from '../data/catalog';
 import type { PaymentId, ShipMethod } from '../data/peru';
-import { unitPrice } from './utils';
+import type { CustomerLocation } from './delivery';
+import { livePrice } from './pricing';
+import { nowMs, shortDate, unitPrice } from './utils';
 
 export interface CartLine {
   key: string; // producto + variante
@@ -11,6 +13,8 @@ export interface CartLine {
   size?: string;
   qty: number;
   selected: boolean;
+  /** Precio por unidad cuando lo agregó (para avisar si baja o sube). */
+  addedUnit?: number;
 }
 
 export type OrderStatus = 'pagado' | 'preparando' | 'en_camino' | 'entregado';
@@ -28,6 +32,9 @@ export interface Order {
   address: string;
   department: string;
   status: OrderStatus;
+  /** Fecha de entrega estimada (rango, en ms). */
+  etaMin?: number;
+  etaMax?: number;
 }
 
 export interface Address {
@@ -73,7 +80,21 @@ export interface AppNotification {
   productId?: string;
   /** Regalo que se puede reclamar desde la bandeja. */
   gift?: 'welcomeCoupon';
+  /** 1 = importante (pedido, carrito), 2 = medio, 3 = informativo. */
+  priority?: 1 | 2 | 3;
+  /** Ya se envió por correo/WhatsApp. */
+  sent?: boolean;
 }
+
+export interface NotifPrefs {
+  channels: { app: boolean; email: boolean; whatsapp: boolean };
+  kinds: Record<NotifKind, boolean>;
+}
+
+export const DEFAULT_PREFS: NotifPrefs = {
+  channels: { app: true, email: true, whatsapp: true },
+  kinds: { pedido: true, precio: true, oferta: true, regalo: true },
+};
 
 interface State {
   hydrated: boolean;
@@ -91,6 +112,13 @@ interface State {
   notifications: AppNotification[];
   /** Último día (AAAA-MM-DD) en que se generaron las notificaciones diarias. */
   notifDay: string;
+  /** Ubicación del cliente para calcular tiempos de entrega y tiendas cercanas. */
+  location: CustomerLocation | null;
+  /** Último precio avisado por producto (carrito y favoritos). */
+  priceSeen: Record<string, number>;
+  /** Interés por categoría según el tiempo que mira productos (lógica tipo TikTok). */
+  interest: Record<string, number>;
+  notifPrefs: NotifPrefs;
 }
 
 const initial: State = {
@@ -108,11 +136,15 @@ const initial: State = {
   recent: [],
   notifications: [],
   notifDay: '',
+  location: null,
+  priceSeen: {},
+  interest: {},
+  notifPrefs: DEFAULT_PREFS,
 };
 
 type Action =
   | { type: 'hydrate'; state: Partial<State> }
-  | { type: 'add'; productId: string; qty: number; color?: string; size?: string }
+  | { type: 'add'; productId: string; qty: number; color?: string; size?: string; unit?: number }
   | { type: 'qty'; key: string; qty: number }
   | { type: 'remove'; key: string }
   | { type: 'toggleSelect'; key: string }
@@ -130,6 +162,11 @@ type Action =
   | { type: 'notify'; items: AppNotification[]; day?: string }
   | { type: 'readNotif'; id: string }
   | { type: 'readAllNotifs' }
+  | { type: 'markSent'; ids: string[] }
+  | { type: 'priceSeen'; prices: Record<string, number> }
+  | { type: 'location'; location: CustomerLocation }
+  | { type: 'dwell'; category: string; secs: number }
+  | { type: 'notifPrefs'; prefs: NotifPrefs }
   | { type: 'reset' };
 
 const ORDER_TEXT: Record<OrderStatus, [string, string, string]> = {
@@ -139,9 +176,12 @@ const ORDER_TEXT: Record<OrderStatus, [string, string, string]> = {
   entregado: ['🎉', '¡Pedido entregado!', 'Cuéntanos qué te pareció y gana puntos.'],
 };
 
-function orderNotif(id: string, status: OrderStatus, at: number): AppNotification {
+function orderNotif(id: string, status: OrderStatus, at: number, eta?: { etaMin?: number; etaMax?: number }): AppNotification {
   const [emoji, title, body] = ORDER_TEXT[status];
-  return { id: `order-${id}-${status}`, kind: 'pedido', emoji, title, body: `${body} Pedido ${id}.`, createdAt: at, read: false, href: `/order/${id}` };
+  const when = eta?.etaMin && status !== 'entregado'
+    ? ` Llega ${eta.etaMax && shortDate(new Date(eta.etaMax)) !== shortDate(new Date(eta.etaMin)) ? `entre el ${shortDate(new Date(eta.etaMin))} y el ${shortDate(new Date(eta.etaMax))}` : `el ${shortDate(new Date(eta.etaMin))}`}.`
+    : '';
+  return { id: `order-${id}-${status}`, kind: 'pedido', emoji, title, body: `${body}${when} Pedido ${id}.`, createdAt: at, read: false, href: `/order/${id}`, priority: 1 };
 }
 
 const lineKey = (id: string, color?: string, size?: string) => [id, color ?? '', size ?? ''].join('|');
@@ -149,13 +189,13 @@ const lineKey = (id: string, color?: string, size?: string) => [id, color ?? '',
 function reducer(s: State, a: Action): State {
   switch (a.type) {
     case 'hydrate':
-      return { ...s, ...a.state, hydrated: true };
+      return { ...s, ...a.state, notifPrefs: { ...DEFAULT_PREFS, ...a.state.notifPrefs }, hydrated: true };
     case 'add': {
       const key = lineKey(a.productId, a.color, a.size);
       const found = s.cart.find((l) => l.key === key);
       const cart = found
         ? s.cart.map((l) => (l.key === key ? { ...l, qty: l.qty + a.qty, selected: true } : l))
-        : [{ key, productId: a.productId, color: a.color, size: a.size, qty: a.qty, selected: true }, ...s.cart];
+        : [{ key, productId: a.productId, color: a.color, size: a.size, qty: a.qty, selected: true, addedUnit: a.unit }, ...s.cart];
       return { ...s, cart };
     }
     case 'qty':
@@ -183,7 +223,7 @@ function reducer(s: State, a: Action): State {
     case 'order':
       return {
         ...s,
-        notifications: [orderNotif(a.order.id, 'pagado', a.order.createdAt), ...s.notifications],
+        notifications: [orderNotif(a.order.id, 'pagado', a.order.createdAt, a.order), ...s.notifications],
         orders: [a.order, ...s.orders],
         cart: s.cart.filter((l) => !l.selected),
         couponUsed: s.couponUsed || a.order.discount > 0,
@@ -192,7 +232,7 @@ function reducer(s: State, a: Action): State {
       return {
         ...s,
         orders: s.orders.map((o) => (o.id === a.id ? { ...o, status: a.status } : o)),
-        notifications: [orderNotif(a.id, a.status, a.at), ...s.notifications],
+        notifications: [orderNotif(a.id, a.status, a.at, s.orders.find((o) => o.id === a.id)), ...s.notifications],
       };
     case 'address':
       return { ...s, address: a.address };
@@ -207,6 +247,19 @@ function reducer(s: State, a: Action): State {
       return { ...s, notifications: s.notifications.map((n) => (n.id === a.id ? { ...n, read: true } : n)) };
     case 'readAllNotifs':
       return { ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) };
+    case 'markSent':
+      return { ...s, notifications: s.notifications.map((n) => (a.ids.includes(n.id) ? { ...n, sent: true } : n)) };
+    case 'priceSeen':
+      return { ...s, priceSeen: { ...s.priceSeen, ...a.prices } };
+    case 'location':
+      return { ...s, location: a.location };
+    case 'dwell': {
+      // Lo reciente pesa más: todo baja un poco y suma lo que acaba de mirar (máx. 60 s por vista).
+      const decayed = Object.fromEntries(Object.entries(s.interest).map(([k, v]) => [k, Math.round(v * 0.95 * 10) / 10]));
+      return { ...s, interest: { ...decayed, [a.category]: (decayed[a.category] ?? 0) + Math.min(60, a.secs) } };
+    }
+    case 'notifPrefs':
+      return { ...s, notifPrefs: a.prefs };
     case 'mode':
       return { ...s, mode: a.mode };
     case 'seller':
@@ -229,6 +282,8 @@ interface Ctx {
   /** Tienda por id; 'mine' es la tienda del usuario vendedor. */
   storeOf: (id: string) => Store | undefined;
   allProducts: Product[];
+  /** Hora usada para los precios del momento (se actualiza cada minuto). */
+  now: number;
 }
 
 export const MY_STORE_ID = 'mine';
@@ -248,6 +303,10 @@ const StoreCtx = createContext<Ctx | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [s, dispatch] = useReducer(reducer, initial);
   const ready = useRef(false);
+  // Reloj de precios: se actualiza cada minuto (ofertas que empiezan o terminan).
+  const [now, setNow] = useState(nowMs);
+  useEffect(() => { const t = setInterval(() => setNow(nowMs()), 60000); return () => clearInterval(t); }, []);
+  const livePrices = useMemo(() => PRODUCTS.map((p) => livePrice(p, now)), [now]);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -263,14 +322,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [s]);
 
   const value = useMemo<Ctx>(() => {
-    const allProducts = [...s.sellerProducts, ...PRODUCTS];
+    const allProducts = [...s.sellerProducts, ...livePrices];
     const mine = s.seller ? sellerStore(s.seller, s.following.includes(MY_STORE_ID) ? 1 : 0) : undefined;
     return {
       s, dispatch, allProducts,
       product: (id) => allProducts.find((p) => p.id === id),
       storeOf: (id) => (id === MY_STORE_ID ? mine : getStore(id)),
+      now,
     };
-  }, [s]);
+  }, [s, livePrices, now]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

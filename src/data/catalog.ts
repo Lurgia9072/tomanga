@@ -55,6 +55,8 @@ export interface Product {
   sale?: SaleType;
   /** Precio por unidad según cantidad. En "mayor" el primer escalón es el pedido mínimo. */
   tiers: Tier[];
+  /** Estado de precio de hoy (lo calcula src/lib/pricing.ts). */
+  live?: { deal?: 'flash' | 'rebaja'; endsAt?: number; basePrice: number };
   sold: number;
   rating: number;
   reviews: number;

@@ -7,19 +7,29 @@ import { ProductImage } from '../components/ProductCard';
 import { Button, Empty, Header } from '../components/ui';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, PAYMENTS, SHIP_METHODS, type PaymentId, type ShipMethod } from '../data/peru';
 import { useAuth } from '../lib/auth';
+import { endOfDayIn, estimateDelivery, type CustomerLocation } from '../lib/delivery';
 import { useCartTotals, useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { etaLabel, newOrderId, soles, unitPrice } from '../lib/utils';
 
+/** Espera a que carguen la sesión y los datos guardados, para que el formulario salga completo. */
 export default function Checkout() {
+  const { user, status } = useAuth();
+  const { s } = useStore();
+  // Se puede mirar sin cuenta, pero para pagar hay que entrar (como en Temu).
+  if (!user) return status === 'loading' ? <View style={{ flex: 1 }} /> : <Redirect href="/login?next=/checkout" />;
+  if (!s.hydrated) return <View style={{ flex: 1 }} />;
+  return <CheckoutForm userName={user.name} />;
+}
+
+function CheckoutForm({ userName }: { userName: string }) {
   const insets = useSafeAreaInsets();
-  const { s, dispatch, product } = useStore();
+  const { s, dispatch, product, storeOf, now } = useStore();
   const t = useCartTotals();
-  const { user } = useAuth();
-  const [name, setName] = useState(s.address?.name || user?.name || '');
+  const [name, setName] = useState(s.address?.name || userName || '');
   const [phone, setPhone] = useState(s.address?.phone ?? '');
-  const [department, setDepartment] = useState(s.address?.department ?? 'Lima');
-  const [district, setDistrict] = useState(s.address?.district ?? '');
+  const [department, setDepartment] = useState(s.address?.department || s.location?.department || 'Lima');
+  const [district, setDistrict] = useState(s.address?.district || s.location?.district || '');
   const [line, setLine] = useState(s.address?.line ?? '');
   const [deptOpen, setDeptOpen] = useState(false);
   const isLima = department === 'Lima' || department === 'Callao';
@@ -27,17 +37,19 @@ export default function Checkout() {
   const [methodId, setMethodId] = useState<ShipMethod['id']>(isLima ? 'standard' : 'agency');
   const method = methods.find((m) => m.id === methodId) ?? methods[0];
   const [payment, setPayment] = useState<PaymentId>('yape');
-  const extra = isLima ? 0 : DEPARTMENTS.find((d) => d.name === department)?.extra ?? 1;
-
   const lines = s.cart.filter((l) => l.selected);
+  // Fecha de entrega: según dónde están las tiendas del pedido y dónde está el cliente.
+  const markets = lines.map((l) => storeOf(product(l.productId)?.store ?? '')?.market).filter((m): m is NonNullable<typeof m> => !!m);
+  const sameSpot = s.location && s.location.department === department && (!isLima || s.location.district === district);
+  const custLoc: CustomerLocation = { department, district: isLima ? district || undefined : undefined, point: sameSpot ? s.location?.point : undefined, source: 'manual' };
+  const eta = estimateDelivery(markets.length ? markets : ['gamarra'], custLoc, now);
+  const methodEta = (m: ShipMethod): [number, number] =>
+    m.id === 'pickup' ? [0, 0] : m.id === 'express' ? [eta.minDays, eta.minDays] : m.id === 'standard' ? [Math.max(1, eta.minDays), Math.max(1, eta.maxDays) + 1] : [eta.minDays, eta.maxDays];
   const freeShip = isLima && t.subtotal >= FREE_SHIPPING_FROM && method.id !== 'express';
   const shipping = method.id === 'pickup' || freeShip ? 0 : method.cost;
   const total = Math.max(0, t.subtotal - t.coupon + shipping);
   const valid = name.trim().length > 1 && /^9\d{8}$/.test(phone) && (method.id === 'pickup' || (district.trim() && line.trim()));
   const pays = useMemo(() => PAYMENTS.filter((p) => p.id !== 'cod' || isLima), [isLima]);
-
-  // Se puede mirar sin cuenta, pero para pagar hay que entrar (como en Temu).
-  if (!user) return <Redirect href="/login?next=/checkout" />;
 
   if (lines.length === 0) return (
     <View style={{ flex: 1 }}><Header title="Pagar" /><Empty icon="cart-outline" title="No hay productos seleccionados" text="Selecciona productos en tu carrito." action="Ir al carrito" onAction={() => router.replace('/cart')} /></View>
@@ -56,6 +68,8 @@ export default function Checkout() {
         method: method.id, payment, department,
         address: method.id === 'pickup' ? 'Recojo en tienda' : `${line}, ${district}, ${department}`,
         status: 'pagado',
+        etaMin: endOfDayIn(methodEta(method)[0], createdAt),
+        etaMax: endOfDayIn(methodEta(method)[1], createdAt),
       },
     });
     router.replace(`/order/${id}?new=1`);
@@ -100,6 +114,10 @@ export default function Checkout() {
         {/* Envío */}
         <View style={st.block}>
           <Text style={st.h}><Ionicons name="car" size={16} /> Tipo de envío</Text>
+          <View style={st.etaBox}>
+            <Text style={{ fontWeight: '900', color: C.brandInk }}>{eta.title} · {eta.dates}</Text>
+            <Text style={st.small}>{eta.reason}</Text>
+          </View>
           {methods.map((m) => {
             const on = m.id === method.id;
             const cost = m.id === 'pickup' || (isLima && t.subtotal >= FREE_SHIPPING_FROM && m.id !== 'express') ? 0 : m.cost;
@@ -109,7 +127,7 @@ export default function Checkout() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: '800', color: C.text }}>{m.name}</Text>
                   <Text style={st.small}>{m.detail}</Text>
-                  <Text style={[st.small, { color: C.brandDeep, fontWeight: '800' }]}>Llega: {etaLabel(m.minDays + (m.id === 'pickup' ? 0 : extra), m.maxDays + (m.id === 'pickup' ? 0 : extra))}</Text>
+                  <Text style={[st.small, { color: C.brandDeep, fontWeight: '800' }]}>{m.id === 'pickup' ? 'Recógelo hoy' : `Llega: ${etaLabel(...methodEta(m))}`}</Text>
                 </View>
                 <Text style={{ fontWeight: '900', color: cost === 0 ? C.brandDeep : C.text }}>{cost === 0 ? 'GRATIS' : soles(cost)}</Text>
               </Pressable>
@@ -186,6 +204,7 @@ function Row({ label, value, strike, color, big }: { label: string; value: strin
 }
 
 const st = StyleSheet.create({
+  etaBox: { backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginBottom: 8, gap: 2 },
   block: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
   h: { fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 6 },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: C.border, borderRadius: R.sm, padding: 12, marginTop: 4 },

@@ -27,8 +27,13 @@ export const DEPARTMENTS: { name: string; extra: number }[] = [
   { name: 'Puno', extra: 1 }, { name: 'Áncash', extra: 0 }, { name: 'Cajamarca', extra: 1 },
   { name: 'Huánuco', extra: 1 }, { name: 'Ayacucho', extra: 1 }, { name: 'Tacna', extra: 1 },
   { name: 'San Martín', extra: 2 }, { name: 'Ucayali', extra: 2 }, { name: 'Loreto', extra: 3 },
-  { name: 'Madre de Dios', extra: 3 }, { name: 'Amazonas', extra: 2 },
+  { name: 'Madre de Dios', extra: 3 }, { name: 'Amazonas', extra: 2 }, { name: 'Apurímac', extra: 1 },
+  { name: 'Huancavelica', extra: 1 }, { name: 'Moquegua', extra: 1 }, { name: 'Pasco', extra: 1 },
+  { name: 'Tumbes', extra: 1 },
 ];
+
+/** Hora límite para que la tienda despache el mismo día (Lima). */
+export const SAME_DAY_CUTOFF = 14;
 
 export const PAYMENTS = [
   { id: 'yape', name: 'Yape', detail: 'Paga escaneando el QR', color: '#742284', icon: 'qr-code' },

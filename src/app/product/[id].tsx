@@ -1,16 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { SearchBar } from '../../components/SearchBar';
 import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper } from '../../components/ui';
 import { getMarket } from '../../data/catalog';
-import { DEPARTMENTS, FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
+import { FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
+import { estimateDelivery, isLimaDept } from '../../lib/delivery';
+import { DWELL_MIN_SECS, DWELL_SUGGEST_SECS, similarTo } from '../../lib/foryou';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
-import { compact, discount, etaLabel, minQty, nextTier, saleType, soles, tierRange, unitPrice, units, wholesaleTiers } from '../../lib/utils';
+import { compact, discount, minQty, nowMs, nextTier, saleType, soles, tierRange, unitPrice, units, wholesaleTiers } from '../../lib/utils';
 
 const REVIEWS = [
   { name: 'Milagros R.', city: 'Arequipa', stars: 5, text: 'Llegó en 2 días a la agencia Shalom. La tela es gruesa, mucho mejor que lo que pedí antes del extranjero.' },
@@ -20,7 +22,7 @@ const REVIEWS = [
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { s, dispatch, product, allProducts, storeOf } = useStore();
+  const { s, dispatch, product, allProducts, storeOf, now } = useStore();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const p = product(id);
@@ -28,12 +30,29 @@ export default function ProductScreen() {
   const [size, setSize] = useState<string | undefined>();
   const [qty, setQty] = useState(() => (p ? minQty(p) : 1));
   const [sheet, setSheet] = useState<null | 'cart' | 'buy'>(null);
-  const [dept, setDept] = useState(s.address?.department ?? 'Lima');
-  const [deptOpen, setDeptOpen] = useState(false);
+  // Lógica tipo TikTok: cuánto tiempo mira este producto.
+  const [suggest, setSuggest] = useState(false);
+  const pill = useState(() => new Animated.Value(0))[0];
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [relatedY, setRelatedY] = useState(0);
   const [toast, setToast] = useState('');
 
   const pid = p?.id;
   useEffect(() => { if (pid) dispatch({ type: 'viewed', productId: pid }); }, [pid, dispatch]);
+  const category = p?.category;
+  useFocusEffect(useCallback(() => {
+    if (!category) return;
+    const start = nowMs();
+    const t = setTimeout(() => {
+      setSuggest(true);
+      Animated.spring(pill, { toValue: 1, useNativeDriver: Platform.OS !== 'web' }).start();
+    }, DWELL_SUGGEST_SECS * 1000);
+    return () => {
+      clearTimeout(t);
+      const secs = Math.round((nowMs() - start) / 1000);
+      if (secs >= DWELL_MIN_SECS) dispatch({ type: 'dwell', category, secs });
+    };
+  }, [category, dispatch, pill]));
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 1800); return () => clearTimeout(t); }, [toast]);
 
   if (!p) return (<View style={{ flex: 1 }}><Header title="Producto" /><Empty icon="alert-circle-outline" title="No encontrado" text="Este producto ya no está disponible." /></View>);
@@ -42,10 +61,10 @@ export default function ProductScreen() {
   const market = store ? getMarket(store.market) : null;
   const imgW = Math.min(width, 520);
   const fav = s.favorites.includes(p.id);
-  const isLima = dept === 'Lima' || dept === 'Callao';
-  const extra = DEPARTMENTS.find((d) => d.name === dept)?.extra ?? 1;
-  const methods = SHIP_METHODS.filter((m) => (isLima ? !m.provinceOnly : !m.limaOnly && m.id !== 'pickup'));
-  const fastest = methods[0];
+  const loc = s.location;
+  const eta = estimateDelivery(store ? [store.market] : ['gamarra'], loc, now);
+  const isLima = !loc || isLimaDept(loc.department);
+  const shipWith = SHIP_METHODS.find((m) => m.id === (isLima ? (eta.minDays === 0 ? 'express' : 'standard') : 'agency'))!;
   const sale = saleType(p);
   const wTiers = wholesaleTiers(p);
   const wMin = wTiers[0]?.min ?? Infinity; // desde cuántas unidades es "por mayor"
@@ -55,11 +74,11 @@ export default function ProductScreen() {
   const nt = nextTier(p, qty);
   const retail = p.tiers[0].price;
   const needsVariant = (p.colors && !color) || (p.sizes && !size);
-  const related = allProducts.filter((x) => x.id !== p.id && (x.category === p.category || x.store === p.store)).slice(0, 6);
+  const related = similarTo(p, allProducts, s.interest).slice(0, 8);
 
   const confirm = () => {
     if (needsVariant) return;
-    dispatch({ type: 'add', productId: p.id, qty, color, size });
+    dispatch({ type: 'add', productId: p.id, qty, color, size, unit: p.price });
     if (sheet === 'buy') { setSheet(null); router.push('/checkout'); }
     else { setSheet(null); setToast('¡Agregado al carrito!'); }
   };
@@ -79,11 +98,20 @@ export default function ProductScreen() {
           </View>
         }
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: 100 }}>
         <ProductImage p={p} size={imgW} />
 
         {/* Precio */}
         <View style={[st.block, { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }]}>
+          {p.live?.deal === 'rebaja' && (
+            <View style={[st.flashRow, { backgroundColor: C.brandDeep }]}>
+              <Text style={st.flashLabel}>📉 Rebaja de hoy: -10 %</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ color: C.white, fontSize: 12 }}>Termina en</Text>
+                <Countdown />
+              </View>
+            </View>
+          )}
           {p.tags.includes('flash') && (
             <View style={st.flashRow}>
               <Text style={st.flashLabel}><Ionicons name="flash" size={13} /> Oferta relámpago</Text>
@@ -185,18 +213,21 @@ export default function ProductScreen() {
           )}
         </View>
 
-        {/* Envío */}
+        {/* Envío: depende de dónde está la tienda y dónde estás tú */}
         <View style={st.block}>
-          <Pressable style={st.shipHead} onPress={() => setDeptOpen(true)}>
+          <Pressable style={st.shipHead} onPress={() => router.push('/location')}>
             <Ionicons name="location-outline" size={18} color={C.text} />
-            <Text style={{ flex: 1, color: C.text }}>Enviar a <Text style={{ fontWeight: '900' }}>{dept}</Text></Text>
-            <Text style={st.link}>Cambiar</Text>
+            <Text style={{ flex: 1, color: C.text }} numberOfLines={1}>
+              {loc ? <>Enviar a <Text style={{ fontWeight: '900' }}>{loc.district ? `${loc.district}, ` : ''}{loc.department}</Text></> : <Text style={{ fontWeight: '900' }}>¿Dónde lo recibes?</Text>}
+            </Text>
+            <Text style={st.link}>{loc ? 'Cambiar' : 'Elegir'}</Text>
           </Pressable>
-          <View style={st.eta}>
-            <Ionicons name={fastest.icon as 'flash'} size={20} color={C.brandDeep} />
+          <View style={[st.eta, eta.fast && { backgroundColor: C.brandSoft2 }]}>
+            <Ionicons name={eta.fast ? 'flash' : 'bus'} size={20} color={C.brandDeep} />
             <View style={{ flex: 1 }}>
-              <Text style={st.etaMain}>Llega: {etaLabel(fastest.minDays + (isLima ? 0 : extra), fastest.maxDays + (isLima ? 0 : extra))}</Text>
-              <Text style={st.meta}>{fastest.name} · {soles(fastest.cost)} · Gratis desde {soles(FREE_SHIPPING_FROM)}</Text>
+              <Text style={st.etaMain}>{eta.title} <Text style={{ fontWeight: '600', fontSize: 12.5 }}>· {eta.dates}</Text></Text>
+              <Text style={st.meta}>{eta.reason}</Text>
+              <Text style={st.meta}>{shipWith.name} · {soles(shipWith.cost)}{isLima ? ` · Gratis desde ${soles(FREE_SHIPPING_FROM)}` : ''}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
@@ -247,9 +278,25 @@ export default function ProductScreen() {
           ))}
         </View>
 
-        <SectionTitle title="También te puede gustar" />
-        <ProductGrid products={related} />
+        <View onLayout={(e) => setRelatedY(e.nativeEvent.layout.y)}>
+          <SectionTitle title="✨ Más como este, para ti" />
+          <ProductGrid products={related} />
+        </View>
       </ScrollView>
+
+      {/* Se quedó mirando: le ofrecemos más de lo mismo (como TikTok) */}
+      {suggest && (
+        <Animated.View style={[st.pill, { opacity: pill, transform: [{ translateY: pill.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }] }]}>
+          <Pressable
+            style={st.pillBtn}
+            onPress={() => { scrollRef.current?.scrollTo({ y: relatedY - 10, animated: true }); setSuggest(false); }}
+          >
+            <Text style={{ color: C.white, fontWeight: '800' }}>👀 ¿Te gusta? Mira más como este</Text>
+            <Ionicons name="arrow-down" size={16} color={C.white} />
+          </Pressable>
+          <Pressable onPress={() => setSuggest(false)} hitSlop={10} style={{ paddingHorizontal: 6 }}><Ionicons name="close" size={16} color={C.white} /></Pressable>
+        </Animated.View>
+      )}
 
       {/* Barra de compra */}
       <View style={[st.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -319,22 +366,6 @@ export default function ProductScreen() {
         </View>
       </Modal>
 
-      {/* Selector de departamento */}
-      <Modal visible={deptOpen} transparent animationType="slide" onRequestClose={() => setDeptOpen(false)}>
-        <Pressable style={st.sheetBg} onPress={() => setDeptOpen(false)} />
-        <View style={[st.sheet, { maxHeight: '70%' }]}>
-          <Text style={[st.h, { marginBottom: 8 }]}>¿A dónde lo enviamos?</Text>
-          <ScrollView>
-            <View style={st.opts}>
-              {DEPARTMENTS.map((d) => (
-                <Pressable key={d.name} style={[st.opt, dept === d.name && st.optOn]} onPress={() => { setDept(d.name); setDeptOpen(false); }}>
-                  <Text style={[st.optText, dept === d.name && st.optTextOn]}>{d.name}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -401,6 +432,8 @@ const st = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.white, paddingHorizontal: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border },
   bIcon: { alignItems: 'center', width: 46 },
   bIconText: { fontSize: 10, color: C.text },
+  pill: { position: 'absolute', bottom: 90, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(31,51,8,0.94)', borderRadius: R.pill, paddingLeft: 4, paddingRight: 8 },
+  pillBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 12 },
   toast: { position: 'absolute', alignSelf: 'center', top: '45%', backgroundColor: 'rgba(0,0,0,0.8)', paddingHorizontal: 18, paddingVertical: 12, borderRadius: R.md, flexDirection: 'row', gap: 8, alignItems: 'center' },
   sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },

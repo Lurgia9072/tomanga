@@ -83,6 +83,14 @@ export default function Cart() {
                           {(l.color || l.size) && (
                             <Text style={st.variant}>{[l.color, l.size && `Talla ${l.size}`].filter(Boolean).join(' · ')}</Text>
                           )}
+                          {l.addedUnit !== undefined && Math.abs(p.price - l.addedUnit) >= 0.05 && (
+                            <Text style={[st.change, p.price < l.addedUnit ? st.down : st.up]}>
+                              {p.price < l.addedUnit ? `📉 Bajó ${soles(l.addedUnit - p.price)} desde que lo agregaste` : `⏰ Terminó la oferta: subió ${soles(p.price - l.addedUnit)}`}
+                            </Text>
+                          )}
+                          {p.live?.deal && p.live.endsAt && (
+                            <Text style={st.ends}>⏳ {p.live.deal === 'flash' ? 'Oferta relámpago' : 'Rebaja de hoy'}: termina a medianoche</Text>
+                          )}
                           {totalQty < minQty(p) && l.selected ? (
                             <Text style={st.minWarn}>Pedido mínimo {minQty(p)} und · faltan {minQty(p) - totalQty}{p.colors || p.sizes ? ' (puedes mezclar colores y tallas)' : ''}</Text>
                           ) : (unit < p.tiers[0].price || (saleType(p) === 'mayor' && l.selected)) && <Text style={st.tierOk}>✓ Precio por mayor aplicado</Text>}
@@ -139,6 +147,10 @@ const st = StyleSheet.create({
   line: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   variant: { fontSize: 11.5, color: C.sub, backgroundColor: C.bg, alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   tierOk: { fontSize: 11, color: C.brandDeep, fontWeight: '800' },
+  change: { fontSize: 11, fontWeight: '800', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  down: { color: C.brandDeep, backgroundColor: C.brandSoft2 },
+  up: { color: C.price, backgroundColor: '#FFE9E4' },
+  ends: { fontSize: 11, color: C.deal, fontWeight: '700' },
   minWarn: { fontSize: 11, color: C.price, fontWeight: '800' },
   tierHint: { fontSize: 11, color: C.deal, fontWeight: '700' },
   price: { color: C.price, fontWeight: '900', fontSize: 16 },

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,10 +10,10 @@ import { nowMs, timeAgo } from '../lib/utils';
 
 const TABS: { id: 'all' | NotifKind; label: string }[] = [
   { id: 'all', label: 'Todas' },
-  { id: 'regalo', label: '🎁 Regalos' },
-  { id: 'oferta', label: '⚡ Ofertas' },
-  { id: 'precio', label: '📉 Precios' },
   { id: 'pedido', label: '📦 Pedidos' },
+  { id: 'precio', label: '🛒 Carrito y precios' },
+  { id: 'oferta', label: '⚡ Ofertas' },
+  { id: 'regalo', label: '🎁 Regalos' },
 ];
 
 const KIND_BG: Record<NotifKind, string> = { regalo: '#FFF1E6', oferta: '#FFF4D6', precio: C.brandSoft, pedido: '#E8F1FF' };
@@ -26,7 +27,10 @@ export default function Notifications() {
 
   useEffect(() => { pushStatus().then(setPush).catch(() => setPush('denied')); }, []);
 
-  const list = s.notifications.filter((n) => tab === 'all' || n.kind === tab);
+  // Primero lo no leído e importante (pedidos y carrito), luego lo más reciente.
+  const list = s.notifications
+    .filter((n) => tab === 'all' || n.kind === tab)
+    .sort((a, b) => Number(a.read) - Number(b.read) || (a.priority ?? 3) - (b.priority ?? 3) || b.createdAt - a.createdAt);
   const unread = s.notifications.filter((n) => !n.read).length;
   const count = (k: NotifKind) => s.notifications.filter((n) => n.kind === k && !n.read).length;
 
@@ -39,9 +43,14 @@ export default function Notifications() {
     <View style={{ flex: 1 }}>
       <Header
         title="Notificaciones"
-        right={unread > 0 ? (
-          <Pressable onPress={() => dispatch({ type: 'readAllNotifs' })} hitSlop={8}><Text style={st.link}>Leer todo</Text></Pressable>
-        ) : undefined}
+        right={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            {unread > 0 && <Pressable onPress={() => dispatch({ type: 'readAllNotifs' })} hitSlop={8}><Text style={st.link}>Leer todo</Text></Pressable>}
+            <Pressable onPress={() => router.push('/notification-settings')} hitSlop={8} accessibilityLabel="Ajustes de notificaciones">
+              <Ionicons name="settings-outline" size={21} color={C.text} />
+            </Pressable>
+          </View>
+        }
       />
       <View style={st.tabs}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
@@ -78,6 +87,7 @@ export default function Notifications() {
               <View style={[st.icon, { backgroundColor: KIND_BG[n.kind] }]}><Text style={{ fontSize: 22 }}>{n.emoji}</Text></View>
               <View style={{ flex: 1, gap: 3 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {n.priority === 1 && !n.read && <Text style={st.important}>IMPORTANTE</Text>}
                   <Text style={[st.title, !n.read && { fontWeight: '900' }]} numberOfLines={1}>{n.title}</Text>
                   {!n.read && <View style={st.dot} />}
                 </View>
@@ -110,6 +120,7 @@ const st = StyleSheet.create({
   unread: { borderLeftWidth: 4, borderLeftColor: C.deal },
   icon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, fontSize: 14, color: C.text, fontWeight: '700' },
+  important: { fontSize: 9, fontWeight: '900', color: C.white, backgroundColor: C.price, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, overflow: 'hidden' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.deal },
   body: { fontSize: 13, color: C.sub, lineHeight: 18 },
   time: { fontSize: 11, color: C.mute },
