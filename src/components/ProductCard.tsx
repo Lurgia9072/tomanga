@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { type Product } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
-import { compact, discount, soles } from '../lib/utils';
+import { compact, discount, saleType, soles, wholesaleTiers } from '../lib/utils';
 
 export function ProductImage({ p, size, radius = 0 }: { p: Product; size: number; radius?: number }) {
   return (
@@ -18,7 +18,9 @@ export function ProductCard({ p, width }: { p: Product; width: number }) {
   const { s, dispatch, storeOf } = useStore();
   const store = storeOf(p.store);
   const fav = s.favorites.includes(p.id);
-  const wholesale = p.tiers.length > 1 ? p.tiers[p.tiers.length - 1] : null;
+  const sale = saleType(p);
+  const wt = wholesaleTiers(p);
+  const best = wt[wt.length - 1];
 
   return (
     <Pressable
@@ -40,12 +42,18 @@ export function ProductCard({ p, width }: { p: Product; width: number }) {
         <Text numberOfLines={2} style={st.title}>{p.title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5, flexWrap: 'wrap' }}>
           <Text style={st.price}>{soles(p.price)}</Text>
+          {sale === 'mayor' && <Text style={st.cu}>c/u</Text>}
           <Text style={st.old}>{soles(p.oldPrice)}</Text>
           <Text style={st.off}>-{discount(p)}%</Text>
         </View>
-        {wholesale && (
+        {sale === 'ambos' && best && (
           <View style={st.tier}>
-            <Text style={st.tierText} numberOfLines={1}>Por mayor {soles(wholesale.price)} · {wholesale.min}+ und</Text>
+            <Text style={st.tierText} numberOfLines={1}>📦 Por mayor: {soles(best.price)}</Text>
+          </View>
+        )}
+        {sale === 'mayor' && (
+          <View style={[st.tier, st.onlyW]}>
+            <Text style={[st.tierText, { color: C.white }]} numberOfLines={1}>SOLO POR MAYOR · mín. {p.tiers[0].min} und</Text>
           </View>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -91,6 +99,8 @@ const st = StyleSheet.create({
   old: { fontSize: 11, color: C.mute, textDecorationLine: 'line-through' },
   off: { fontSize: 11, color: C.price, fontWeight: '700' },
   tier: { backgroundColor: C.brandSoft, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2, alignSelf: 'flex-start' },
+  onlyW: { backgroundColor: C.brandDeep },
+  cu: { fontSize: 11, color: C.price, fontWeight: '700', marginLeft: -3 },
   tierText: { fontSize: 10.5, color: C.brandDeep, fontWeight: '700' },
   meta: { fontSize: 11, color: C.sub },
   store: { fontSize: 10.5, color: C.sub },

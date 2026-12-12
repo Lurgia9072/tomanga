@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
-import { soles } from '../lib/utils';
+import { saleType, soles } from '../lib/utils';
 import { type IconName } from './ui';
 
 // Ventas de ejemplo de los últimos 7 días (en producción vienen del backend).
@@ -44,7 +44,7 @@ export function SellerDashboard() {
   const seller = s.seller!;
   const tasks = [
     { done: s.sellerProducts.length > 0, text: 'Publica tu primer producto', go: '/seller/new-product' },
-    { done: s.sellerProducts.some((p) => p.tiers.length > 1), text: 'Activa precio por mayor (vendes 3x más)', go: '/seller/new-product' },
+    { done: s.sellerProducts.some((p) => saleType(p) !== 'menor'), text: 'Activa precio por mayor (vendes 3x más)', go: '/seller/new-product' },
     { done: s.sellerProducts.some((p) => p.tags.includes('express')), text: 'Ofrece envío express en Lima', go: '/seller/new-product' },
     { done: false, text: 'Únete a las Ofertas relámpago del sábado', go: '/catalogo' },
   ];

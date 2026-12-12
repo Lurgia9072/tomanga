@@ -5,7 +5,7 @@ import { SellerHeader } from '../../components/SellerHeader';
 import { Badge, Button, Empty } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
-import { soles } from '../../lib/utils';
+import { saleType, soles, wholesaleTiers } from '../../lib/utils';
 
 export default function SellerProducts() {
   const { s } = useStore();
@@ -25,7 +25,11 @@ export default function SellerProducts() {
               <ProductImage p={p} size={70} radius={10} />
               <View style={{ flex: 1, gap: 3 }}>
                 <Text numberOfLines={2} style={{ color: C.text }}>{p.title}</Text>
-                <Text style={{ color: C.price, fontWeight: '900' }}>{soles(p.price)}{p.tiers.length > 1 && <Text style={{ color: C.brandDeep, fontSize: 12 }}>  · Mayor {soles(p.tiers[1].price)} ({p.tiers[1].min}+)</Text>}</Text>
+                <Text style={{ color: C.price, fontWeight: '900' }}>
+                  {saleType(p) === 'mayor'
+                    ? <>{soles(p.price)} c/u<Text style={{ color: C.brandDeep, fontSize: 12 }}>  · Solo por mayor (mín. {p.tiers[0].min})</Text></>
+                    : <>{soles(p.price)}{saleType(p) === 'ambos' && <Text style={{ color: C.brandDeep, fontSize: 12 }}>  · Por mayor {soles(wholesaleTiers(p)[0].price)} ({wholesaleTiers(p)[0].min}+)</Text>}</>}
+                </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   <Badge text="ACTIVO" color={C.brandSoft2} fg={C.brandDeep} />
                   <Text style={{ fontSize: 11, color: C.sub }}>Stock {p.stock} · 0 vendidos</Text>

@@ -1,4 +1,4 @@
-import type { Product } from '../data/catalog';
+import type { Product, SaleType } from '../data/catalog';
 
 /** Id corto de pedido, p. ej. TM48213977. */
 export const newOrderId = () => {
@@ -25,6 +25,25 @@ export const unitPrice = (p: Product, qty: number) => {
 
 /** Siguiente escalón de mayoreo, para mostrar "Lleva 3 más y paga S/ X c/u". */
 export const nextTier = (p: Product, qty: number) => p.tiers.find((t) => t.min > qty);
+
+/** Cómo se vende (los productos antiguos sin `sale` se deducen de sus precios). */
+export const saleType = (p: Product): SaleType => p.sale ?? (p.tiers.length > 1 ? 'ambos' : 'menor');
+
+/** Cantidad mínima que se puede pedir: 1, o el pedido mínimo si es solo por mayor. */
+export const minQty = (p: Product) => (saleType(p) === 'mayor' ? p.tiers[0].min : 1);
+
+/** Escalones de precio por mayor (sin el precio por unidad). */
+export const wholesaleTiers = (p: Product) => (saleType(p) === 'mayor' ? p.tiers : p.tiers.slice(1));
+
+/** "1 unidad", "6 unidades". */
+export const units = (n: number) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
+
+/** Rango de un escalón: "6 a 11 unidades" o "12 unidades o más". */
+export const tierRange = (p: Product, i: number) => {
+  const t = p.tiers[i];
+  const next = p.tiers[i + 1];
+  return next ? (next.min - 1 === t.min ? units(t.min) : `${t.min} a ${next.min - 1} unidades`) : `${t.min} unidades o más`;
+};
 
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];

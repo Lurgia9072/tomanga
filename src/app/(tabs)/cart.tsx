@@ -7,7 +7,7 @@ import { Button, Empty, SectionTitle, Stepper } from '../../components/ui';
 import { FREE_SHIPPING_FROM } from '../../data/peru';
 import { useCartTotals, useStore, type CartLine } from '../../lib/store';
 import { C, R } from '../../lib/theme';
-import { nextTier, soles, unitPrice } from '../../lib/utils';
+import { minQty, nextTier, saleType, soles, unitPrice } from '../../lib/utils';
 
 export default function Cart() {
   const insets = useSafeAreaInsets();
@@ -15,6 +15,8 @@ export default function Cart() {
   const t = useCartTotals();
   const allSelected = s.cart.length > 0 && s.cart.every((l) => l.selected);
   const missing = Math.max(0, FREE_SHIPPING_FROM - t.subtotal);
+  // Productos "solo por mayor" que aún no llegan al pedido mínimo (sumando colores y tallas).
+  const belowMin = Object.entries(t.qtyByProduct).filter(([id, q]) => { const p = product(id); return p && q < minQty(p); });
 
   // Agrupa por tienda: así el cliente entiende que cada tienda despacha por separado.
   const groups = s.cart.reduce<Record<string, CartLine[]>>((acc, l) => {
@@ -81,9 +83,11 @@ export default function Cart() {
                           {(l.color || l.size) && (
                             <Text style={st.variant}>{[l.color, l.size && `Talla ${l.size}`].filter(Boolean).join(' · ')}</Text>
                           )}
-                          {unit < p.price && <Text style={st.tierOk}>✓ Precio por mayor aplicado</Text>}
-                          {nt && l.selected && (
-                            <Text style={st.tierHint}>Lleva {nt.min - totalQty} más y paga {soles(nt.price)} c/u</Text>
+                          {totalQty < minQty(p) && l.selected ? (
+                            <Text style={st.minWarn}>Pedido mínimo {minQty(p)} und · faltan {minQty(p) - totalQty}{p.colors || p.sizes ? ' (puedes mezclar colores y tallas)' : ''}</Text>
+                          ) : (unit < p.tiers[0].price || (saleType(p) === 'mayor' && l.selected)) && <Text style={st.tierOk}>✓ Precio por mayor aplicado</Text>}
+                          {nt && l.selected && totalQty >= minQty(p) && (
+                            <Text style={st.tierHint}>{saleType(p) === 'ambos' && totalQty < nt.min && nt === p.tiers[1] ? `Precio por mayor: lleva ${nt.min - totalQty} más y paga ${soles(nt.price)} c/u` : `Lleva ${nt.min - totalQty} más y paga ${soles(nt.price)} c/u`}</Text>
                           )}
                           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                             <Text style={st.price}>{soles(unit)}</Text>
@@ -112,7 +116,7 @@ export default function Cart() {
               <Text style={st.total}>{soles(Math.max(0, t.subtotal - t.coupon))}</Text>
               {t.saved > 0 && <Text style={st.saved}>Ahorras {soles(t.saved + t.coupon)}</Text>}
             </View>
-            <Button title={`Pagar (${t.count})`} variant="deal" disabled={t.count === 0} onPress={() => router.push('/checkout')} style={{ paddingHorizontal: 22 }} />
+            <Button title={belowMin.length ? 'Completa el mínimo' : `Pagar (${t.count})`} variant="deal" disabled={t.count === 0 || belowMin.length > 0} onPress={() => router.push('/checkout')} style={{ paddingHorizontal: 22 }} />
           </View>
         </>
       )}
@@ -135,6 +139,7 @@ const st = StyleSheet.create({
   line: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   variant: { fontSize: 11.5, color: C.sub, backgroundColor: C.bg, alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   tierOk: { fontSize: 11, color: C.brandDeep, fontWeight: '800' },
+  minWarn: { fontSize: 11, color: C.price, fontWeight: '800' },
   tierHint: { fontSize: 11, color: C.deal, fontWeight: '700' },
   price: { color: C.price, fontWeight: '900', fontSize: 16 },
   bottom: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.border },

@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { ProductCard } from '../../components/ProductCard';
 import { Button, Chip, Header } from '../../components/ui';
-import { CATEGORIES, type Product, type Tag } from '../../data/catalog';
+import { CATEGORIES, type Product, type SaleType, type Tag } from '../../data/catalog';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { soles } from '../../lib/utils';
@@ -11,6 +12,11 @@ import { soles } from '../../lib/utils';
 const PHOTOS = ['👕', '👗', '👖', '🧥', '👚', '🩳', '🧶', '👟', '🎒', '🧸'];
 const BGS = ['#E8F5E9', '#FCE4EC', '#E3F2FD', '#FFF3E0', '#EDE7F6', '#FFFDE7'];
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Única'];
+const SALE_OPTIONS: { id: SaleType; icon: string; title: string; text: string }[] = [
+  { id: 'menor', icon: '🛍️', title: 'Por menor', text: 'El cliente compra desde 1 unidad.' },
+  { id: 'mayor', icon: '📦', title: 'Por mayor', text: 'Solo vendes desde una cantidad mínima.' },
+  { id: 'ambos', icon: '🔁', title: 'Menor y mayor', text: 'Precio por unidad y precio más bajo por cantidad.' },
+];
 
 /** Publicar un producto en menos de 1 minuto. En producción: cámara + fondo blanco automático. */
 export default function NewProduct() {
@@ -20,28 +26,49 @@ export default function NewProduct() {
   const [category, setCategory] = useState('mujer');
   const [price, setPrice] = useState('');
   const [oldPrice, setOldPrice] = useState('');
-  const [wholesale, setWholesale] = useState(true);
+  const [sale, setSale] = useState<SaleType>('ambos');
   const [wMin, setWMin] = useState('6');
   const [wPrice, setWPrice] = useState('');
+  const [vMin, setVMin] = useState('');
+  const [vPrice, setVPrice] = useState('');
   const [sizes, setSizes] = useState<string[]>(['S', 'M', 'L']);
   const [colors, setColors] = useState('');
   const [stock, setStock] = useState('50');
   const [express, setExpress] = useState(true);
   const [madeInPeru, setMadeInPeru] = useState(true);
 
-  const p = parseFloat(price) || 0;
+  const retail = sale === 'mayor' ? 0 : parseFloat(price) || 0;
   const wp = parseFloat(wPrice) || 0;
-  const valid = title.trim().length > 5 && p > 0 && (!wholesale || (wp > 0 && wp < p && parseInt(wMin, 10) > 1));
+  const wm = parseInt(wMin, 10) || 0;
+  const vp = parseFloat(vPrice) || 0;
+  const vm = parseInt(vMin, 10) || 0;
+  const hasVolume = sale !== 'menor' && vp > 0 && vm > wm && vp < wp; // escalón extra opcional
+  const wholesaleError =
+    sale === 'menor' ? ''
+      : wm < 2 ? 'La cantidad mínima por mayor debe ser 2 o más.'
+        : wp <= 0 ? 'Escribe el precio por mayor.'
+          : sale === 'ambos' && retail > 0 && wp >= retail ? `El precio por mayor debe ser menor que ${soles(retail)}.`
+            : '';
+  const valid = title.trim().length > 5 && (sale === 'mayor' || retail > 0) && !wholesaleError;
+
+  const tiers =
+    sale === 'menor' ? [{ min: 1, price: retail }]
+      : [
+        ...(sale === 'ambos' ? [{ min: 1, price: retail }] : []),
+        { min: wm || 6, price: wp },
+        ...(hasVolume ? [{ min: vm, price: vp }] : []),
+      ];
+  const p = tiers[0].price;
 
   const tags: Tag[] = ['nuevo'];
-  if (wholesale) tags.push('mayoreo');
+  if (sale !== 'menor') tags.push('mayoreo');
   if (express) tags.push('express');
   if (madeInPeru) tags.push('peru');
   // Borrador en vivo: es lo que ve el vendedor en la vista previa y lo que se publica.
   const draft: Product = {
     id: 'draft', title: title.trim() || 'Título de tu producto', category, store: 'mine',
     price: p, oldPrice: Math.max(p, parseFloat(oldPrice) || Math.round(p * 1.6)),
-    tiers: wholesale && wp > 0 ? [{ min: 1, price: p }, { min: parseInt(wMin, 10) || 6, price: wp }] : [{ min: 1, price: p }],
+    sale, tiers,
     sold: 0, rating: 5, reviews: 0, emoji, bg: BGS[PHOTOS.indexOf(emoji) % BGS.length], tags,
     sizes: sizes.length ? sizes : undefined,
     colors: colors.trim() ? colors.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
@@ -77,25 +104,63 @@ export default function NewProduct() {
         </View>
 
         <View style={st.card}>
-          <Text style={st.h}>Precio</Text>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><F label="Precio por unidad (S/)" value={price} onChange={setPrice} placeholder="29.90" numeric /></View>
-            <View style={{ flex: 1 }}><F label="Precio antes (opcional)" value={oldPrice} onChange={setOldPrice} placeholder="49.90" numeric /></View>
+          <Text style={st.h}>¿Cómo vendes este producto?</Text>
+          <Text style={st.help}>Tus clientes solo verán los precios que pongas aquí.</Text>
+          <View style={{ gap: 8, marginTop: 10 }}>
+            {SALE_OPTIONS.map((o) => {
+              const on = sale === o.id;
+              return (
+                <Pressable key={o.id} onPress={() => setSale(o.id)} style={[st.sale, on && st.saleOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                  <Text style={{ fontSize: 22 }}>{o.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: '900', color: on ? C.brandInk : C.text }}>{o.title}</Text>
+                    <Text style={st.help}>{o.text}</Text>
+                  </View>
+                  <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.brandDeep : C.mute} />
+                </Pressable>
+              );
+            })}
           </View>
-          <View style={st.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '800', color: C.text }}>📦 Precio por mayor</Text>
-              <Text style={st.help}>Los productos con mayoreo venden hasta 3 veces más.</Text>
-            </View>
-            <Switch value={wholesale} onValueChange={setWholesale} trackColor={{ true: C.brandDark, false: C.border }} thumbColor={C.white} />
-          </View>
-          {wholesale && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}><F label="Desde (unidades)" value={wMin} onChange={setWMin} placeholder="6" numeric /></View>
-              <View style={{ flex: 1 }}><F label="Precio c/u (S/)" value={wPrice} onChange={setWPrice} placeholder="24.90" numeric /></View>
+
+          {sale !== 'mayor' && (
+            <>
+              <Text style={st.sub}>🛍️ Precio por menor</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><F label="Precio por 1 unidad (S/)" value={price} onChange={setPrice} placeholder="29.90" numeric /></View>
+                <View style={{ flex: 1 }}><F label="Precio antes (opcional)" value={oldPrice} onChange={setOldPrice} placeholder="49.90" numeric /></View>
+              </View>
+            </>
+          )}
+
+          {sale !== 'menor' && (
+            <>
+              <Text style={st.sub}>📦 Precio por mayor</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><F label={sale === 'mayor' ? 'Pedido mínimo (und)' : 'Desde (unidades)'} value={wMin} onChange={setWMin} placeholder="6" numeric /></View>
+                <View style={{ flex: 1 }}><F label="Precio c/u (S/)" value={wPrice} onChange={setWPrice} placeholder="24.90" numeric /></View>
+              </View>
+              {sale === 'mayor' && (
+                <F label="Precio antes c/u (opcional)" value={oldPrice} onChange={setOldPrice} placeholder="39.90" numeric />
+              )}
+              <Text style={[st.label, { color: C.sub }]}>Precio por volumen (opcional): aún más barato desde…</Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><F label="Desde (unidades)" value={vMin} onChange={setVMin} placeholder="12" numeric /></View>
+                <View style={{ flex: 1 }}><F label="Precio c/u (S/)" value={vPrice} onChange={setVPrice} placeholder="21.90" numeric /></View>
+              </View>
+              {!!wholesaleError && (wPrice !== '' || sale === 'ambos') && <Text style={st.err}>{wholesaleError}</Text>}
+            </>
+          )}
+
+          {/* Resumen en palabras: lo que verá el cliente */}
+          {(sale === 'mayor' ? wp > 0 : retail > 0) && (
+            <View style={st.summary}>
+              <Text style={{ fontWeight: '900', color: C.brandInk, marginBottom: 4 }}>Tu cliente verá:</Text>
+              {sale !== 'mayor' && <Text style={st.sumLine}>• 1 unidad a {soles(retail)}</Text>}
+              {sale !== 'menor' && wp > 0 && <Text style={st.sumLine}>• Desde {wm} unidades a {soles(wp)} c/u{sale === 'mayor' ? ' (pedido mínimo)' : ''}</Text>}
+              {hasVolume && <Text style={st.sumLine}>• Desde {vm} unidades a {soles(vp)} c/u</Text>}
+              {sale === 'ambos' && <Text style={[st.help, { marginTop: 4 }]}>Los productos con menor y mayor venden hasta 3 veces más.</Text>}
             </View>
           )}
-          {wholesale && wp >= p && p > 0 && <Text style={{ color: C.price, fontSize: 12, marginTop: 4 }}>El precio por mayor debe ser menor que {soles(p)}</Text>}
         </View>
 
         <View style={st.card}>
@@ -144,5 +209,11 @@ const st = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   photo: { width: 64, height: 64, borderRadius: R.md, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 44, fontSize: 15, color: C.text },
+  sub: { fontWeight: '900', color: C.text, marginTop: 16 },
+  sale: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: C.border, borderRadius: R.md, padding: 12 },
+  saleOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
+  err: { color: C.price, fontSize: 12, marginTop: 6 },
+  summary: { backgroundColor: C.brandSoft, borderRadius: R.md, padding: 12, marginTop: 14 },
+  sumLine: { color: C.text, fontSize: 13, lineHeight: 20 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
 });

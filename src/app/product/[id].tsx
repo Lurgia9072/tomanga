@@ -9,7 +9,7 @@ import { getMarket } from '../../data/catalog';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
-import { compact, discount, etaLabel, nextTier, soles, unitPrice } from '../../lib/utils';
+import { compact, discount, etaLabel, minQty, nextTier, saleType, soles, tierRange, unitPrice, units, wholesaleTiers } from '../../lib/utils';
 
 const REVIEWS = [
   { name: 'Milagros R.', city: 'Arequipa', stars: 5, text: 'Llegó en 2 días a la agencia Shalom. La tela es gruesa, mucho mejor que lo que pedí antes del extranjero.' },
@@ -25,7 +25,7 @@ export default function ProductScreen() {
   const p = product(id);
   const [color, setColor] = useState<string | undefined>();
   const [size, setSize] = useState<string | undefined>();
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(() => (p ? minQty(p) : 1));
   const [sheet, setSheet] = useState<null | 'cart' | 'buy'>(null);
   const [dept, setDept] = useState(s.address?.department ?? 'Lima');
   const [deptOpen, setDeptOpen] = useState(false);
@@ -45,8 +45,14 @@ export default function ProductScreen() {
   const extra = DEPARTMENTS.find((d) => d.name === dept)?.extra ?? 1;
   const methods = SHIP_METHODS.filter((m) => (isLima ? !m.provinceOnly : !m.limaOnly && m.id !== 'pickup'));
   const fastest = methods[0];
+  const sale = saleType(p);
+  const wTiers = wholesaleTiers(p);
+  const wMin = wTiers[0]?.min ?? Infinity; // desde cuántas unidades es "por mayor"
+  const isWholesale = sale === 'mayor' || qty >= wMin;
+  const minimum = minQty(p);
   const unit = unitPrice(p, qty);
   const nt = nextTier(p, qty);
+  const retail = p.tiers[0].price;
   const needsVariant = (p.colors && !color) || (p.sizes && !size);
   const related = allProducts.filter((x) => x.id !== p.id && (x.category === p.category || x.store === p.store)).slice(0, 6);
 
@@ -89,9 +95,16 @@ export default function ProductScreen() {
           )}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
             <Text style={st.price}>{soles(p.price)}</Text>
+            {sale === 'mayor' && <Text style={st.perUnit}>c/u</Text>}
             <Text style={st.old}>{soles(p.oldPrice)}</Text>
             <Badge text={`-${discount(p)}%`} color={C.price} />
           </View>
+          {sale === 'ambos' && (
+            <Text style={st.priceHint}>Por mayor desde <Text style={{ fontWeight: '900' }}>{soles(wTiers[wTiers.length - 1].price)} c/u</Text> · desde {units(wMin)}</Text>
+          )}
+          {sale === 'mayor' && (
+            <Text style={st.priceHint}>Precio por unidad al comprar por mayor · pedido mínimo {units(minimum)}</Text>
+          )}
           <Text style={st.title}>{p.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
             <Stars value={p.rating} />
@@ -104,25 +117,73 @@ export default function ProductScreen() {
           </View>
         </View>
 
-        {/* Precio por mayor */}
-        {p.tiers.length > 1 && (
-          <View style={st.block}>
-            <Text style={st.h}>📦 Precio por mayor</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {p.tiers.map((t, i) => {
-                const to = p.tiers[i + 1]?.min;
+        {/* Cómo comprar: por menor, por mayor o ambos (lo define la tienda al publicar) */}
+        <View style={st.block}>
+          {sale === 'ambos' ? (
+            <>
+              <Text style={st.h}>¿Cómo quieres comprar?</Text>
+              <ModeCard
+                on={!isWholesale}
+                title="Por unidad"
+                sub="Lleva desde 1 unidad"
+                price={soles(retail)}
+                onPress={() => setQty(1)}
+              />
+              <ModeCard
+                on={isWholesale}
+                title="Por mayor"
+                sub={`Mínimo ${units(wMin)}${p.colors || p.sizes ? ' · mezcla colores y tallas' : ''}`}
+                price={`desde ${soles(wTiers[wTiers.length - 1].price)}`}
+                onPress={() => { if (!isWholesale) setQty(wMin); }}
+              />
+            </>
+          ) : sale === 'mayor' ? (
+            <View style={st.onlyWholesale}>
+              <Text style={{ fontSize: 22 }}>📦</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '900', color: C.brandInk }}>Esta tienda vende solo por mayor</Text>
+                <Text style={st.meta}>Pedido mínimo {units(minimum)}.{p.colors || p.sizes ? ' Puedes mezclar colores y tallas.' : ''}</Text>
+              </View>
+            </View>
+          ) : (
+            <Text style={st.h}>Cantidad</Text>
+          )}
+
+          {/* Tabla de precios por cantidad (cada fila se puede tocar) */}
+          {isWholesale && wTiers.length > 1 && (
+            <View style={st.table}>
+              <Text style={st.tableHead}>Mientras más llevas, menos pagas por unidad</Text>
+              {wTiers.map((t) => {
+                const i = p.tiers.indexOf(t);
                 const on = unit === t.price;
+                const save = Math.round((1 - t.price / retail) * 100);
                 return (
-                  <View key={t.min} style={[st.tier, on && st.tierOn]}>
-                    <Text style={[st.tierPrice, on && { color: C.brandInk }]}>{soles(t.price)}</Text>
-                    <Text style={st.tierQty}>{to ? `${t.min}–${to - 1} und` : `${t.min}+ und`}</Text>
-                  </View>
+                  <Pressable key={t.min} onPress={() => setQty(t.min)} style={[st.row, on && st.rowOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={18} color={on ? C.brandDeep : C.mute} />
+                    <Text style={[st.rowQty, on && { fontWeight: '900' }]}>{tierRange(p, i)}</Text>
+                    {sale === 'ambos' && save > 0 && <Text style={st.rowSave}>-{save}%</Text>}
+                    <Text style={st.rowPrice}>{soles(t.price)} <Text style={st.cu}>c/u</Text></Text>
+                  </Pressable>
                 );
               })}
             </View>
-            <Text style={st.note}>El descuento se aplica solo en el carrito. Puedes mezclar colores y tallas.</Text>
+          )}
+
+          {/* Lo que te llevas: sin sorpresas */}
+          <View style={st.qtyRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.qtyMain}>{units(qty)} × {soles(unit)}</Text>
+              <Text style={st.qtyTotal}>Total: <Text style={{ color: C.price }}>{soles(unit * qty)}</Text></Text>
+            </View>
+            <Stepper value={qty} min={minimum} onChange={setQty} />
           </View>
-        )}
+          {nt && (sale !== 'ambos' || isWholesale) && (
+            <Text style={st.nextHint}>Lleva {nt.min - qty} más y pagas {soles(nt.price)} c/u</Text>
+          )}
+          {sale === 'ambos' && !isWholesale && (
+            <Text style={st.note}>Al llevar {units(wMin)} o más, el precio baja solo a {soles(wTiers[0].price)} c/u.</Text>
+          )}
+        </View>
 
         {/* Envío */}
         <View style={st.block}>
@@ -211,9 +272,10 @@ export default function ProductScreen() {
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <ProductImage p={p} size={90} radius={10} />
             <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-              <Text style={st.price}>{soles(unit)}</Text>
-              {unit < p.price && <Text style={{ color: C.brandDeep, fontWeight: '800', fontSize: 12 }}>✓ Precio por mayor</Text>}
-              {nt && <Text style={{ color: C.deal, fontSize: 12, fontWeight: '700' }}>Lleva {nt.min - qty} más → {soles(nt.price)} c/u</Text>}
+              <Text style={st.price}>{soles(unit)} <Text style={st.cu}>c/u</Text></Text>
+              <View style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                <Badge text={isWholesale ? '📦 PRECIO POR MAYOR' : 'PRECIO POR UNIDAD'} color={isWholesale ? C.brandSoft2 : C.bg} fg={isWholesale ? C.brandDeep : C.sub} />
+              </View>
             </View>
             <Pressable onPress={() => setSheet(null)} hitSlop={10}><Ionicons name="close" size={24} color={C.sub} /></Pressable>
           </View>
@@ -229,12 +291,29 @@ export default function ProductScreen() {
               <View style={st.opts}>{p.sizes.map((z) => <Pressable key={z} onPress={() => setSize(z)} style={[st.opt, { minWidth: 48, alignItems: 'center' }, size === z && st.optOn]}><Text style={[st.optText, size === z && st.optTextOn]}>{z}</Text></Pressable>)}</View>
             </>
           )}
+          {sale === 'ambos' && (
+            <>
+              <Text style={st.optTitle}>Tipo de compra</Text>
+              <View style={st.seg}>
+                <Pressable style={[st.segBtn, !isWholesale && st.segOn]} onPress={() => setQty(1)}>
+                  <Text style={[st.segText, !isWholesale && st.segTextOn]}>Por unidad · {soles(retail)}</Text>
+                </Pressable>
+                <Pressable style={[st.segBtn, isWholesale && st.segOn]} onPress={() => { if (!isWholesale) setQty(wMin); }}>
+                  <Text style={[st.segText, isWholesale && st.segTextOn]}>Por mayor · {wMin}+ und</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
-            <Text style={st.optTitle}>Cantidad</Text>
-            <Stepper value={qty} onChange={setQty} />
+            <View>
+              <Text style={[st.optTitle, { marginTop: 0, marginBottom: 2 }]}>Cantidad</Text>
+              <Text style={st.meta}>{units(qty)} × {soles(unit)}{sale === 'mayor' ? ` · mínimo ${minimum}` : ''}</Text>
+            </View>
+            <Stepper value={qty} min={minimum} onChange={setQty} />
           </View>
+          {nt && isWholesale && <Text style={[st.nextHint, { marginTop: 8 }]}>Lleva {nt.min - qty} más y pagas {soles(nt.price)} c/u</Text>}
           <Button
-            title={needsVariant ? 'Elige color y talla' : sheet === 'buy' ? `Comprar ahora · ${soles(unit * qty)}` : `Agregar al carrito · ${soles(unit * qty)}`}
+            title={needsVariant ? 'Elige color y talla' : `${sheet === 'buy' ? 'Comprar' : 'Agregar'} ${units(qty)} · ${soles(unit * qty)}`}
             variant={sheet === 'buy' ? 'deal' : 'primary'}
             disabled={!!needsVariant}
             style={{ marginTop: 18 }}
@@ -263,6 +342,22 @@ export default function ProductScreen() {
   );
 }
 
+function ModeCard({ on, title, sub, price, onPress }: { on: boolean; title: string; sub: string; price: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[st.mode, on && st.modeOn]} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+      <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.brandDeep : C.mute} />
+      <View style={{ flex: 1 }}>
+        <Text style={[st.modeTitle, on && { color: C.brandInk }]}>{title}</Text>
+        <Text style={st.meta}>{sub}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={st.modePrice}>{price}</Text>
+        <Text style={st.cu}>por unidad</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const st = StyleSheet.create({
   hBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
   block: { backgroundColor: C.white, marginTop: 10, padding: 14, borderRadius: R.lg },
@@ -273,10 +368,30 @@ const st = StyleSheet.create({
   title: { fontSize: 16, color: C.text, marginTop: 6, lineHeight: 22 },
   meta: { fontSize: 12, color: C.sub },
   h: { fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 10 },
-  tier: { flex: 1, borderWidth: 1.5, borderColor: C.border, borderRadius: R.md, paddingVertical: 10, alignItems: 'center' },
-  tierOn: { borderColor: C.brandDark, backgroundColor: C.brandSoft },
-  tierPrice: { fontWeight: '900', fontSize: 15, color: C.price },
-  tierQty: { fontSize: 11, color: C.sub, marginTop: 2 },
+  perUnit: { fontSize: 13, color: C.price, fontWeight: '700', marginLeft: -4 },
+  priceHint: { fontSize: 12.5, color: C.brandDeep, marginTop: 4 },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: C.border, borderRadius: R.md, padding: 12, marginBottom: 8 },
+  modeOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
+  modeTitle: { fontWeight: '900', fontSize: 15, color: C.text },
+  modePrice: { fontWeight: '900', fontSize: 15, color: C.price },
+  cu: { fontSize: 11, color: C.sub, fontWeight: '600' },
+  onlyWholesale: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 12, marginBottom: 8 },
+  table: { backgroundColor: C.bg, borderRadius: R.md, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4 },
+  tableHead: { fontSize: 12, color: C.sub, fontWeight: '700', paddingVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 6, borderRadius: R.sm },
+  rowOn: { backgroundColor: C.white },
+  rowQty: { flex: 1, color: C.text, fontSize: 13.5 },
+  rowSave: { fontSize: 11, fontWeight: '800', color: C.deal, backgroundColor: '#FFF1E6', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden' },
+  rowPrice: { fontWeight: '900', color: C.price, fontSize: 14 },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: C.border, marginTop: 6, paddingTop: 12 },
+  qtyMain: { fontSize: 13, color: C.sub },
+  qtyTotal: { fontSize: 16, fontWeight: '900', color: C.text, marginTop: 1 },
+  nextHint: { fontSize: 12, color: C.deal, fontWeight: '700', marginTop: 6 },
+  seg: { flexDirection: 'row', backgroundColor: C.bg, borderRadius: R.md, padding: 3, gap: 3 },
+  segBtn: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: R.sm },
+  segOn: { backgroundColor: C.white, borderWidth: 1.5, borderColor: C.brandDeep },
+  segText: { fontSize: 12.5, color: C.sub, fontWeight: '700' },
+  segTextOn: { color: C.brandDeep, fontWeight: '900' },
   note: { fontSize: 11.5, color: C.sub, marginTop: 8 },
   shipHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   link: { color: C.brandDeep, fontWeight: '800', fontSize: 12.5 },

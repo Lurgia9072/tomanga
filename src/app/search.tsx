@@ -8,6 +8,7 @@ import { Chip, Empty } from '../components/ui';
 import { CATEGORIES, MARKETS, SEARCH_TRENDS, type MarketId } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
+import { saleType } from '../lib/utils';
 
 type Sort = 'relevance' | 'sold' | 'priceAsc' | 'priceDesc';
 const SORTS: { id: Sort; label: string }[] = [
@@ -43,7 +44,7 @@ export default function Search() {
         words.every((w) => hay.includes(w) || (w.endsWith('s') && hay.includes(w.slice(0, -1)))) &&
         (!category || p.category === category) &&
         (!market || st?.market === market) &&
-        (!wholesale || p.tiers.length > 1) &&
+        (!wholesale || saleType(p) !== 'menor') &&
         (!express || p.tags.includes('express')) &&
         (!peru || p.tags.includes('peru'))
       );
