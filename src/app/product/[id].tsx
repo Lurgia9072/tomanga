@@ -1,0 +1,301 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ProductGrid, ProductImage } from '../../components/ProductCard';
+import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper } from '../../components/ui';
+import { getMarket, getStore } from '../../data/catalog';
+import { DEPARTMENTS, FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
+import { useStore } from '../../lib/store';
+import { C, R } from '../../lib/theme';
+import { compact, discount, etaLabel, nextTier, soles, unitPrice } from '../../lib/utils';
+
+const REVIEWS = [
+  { name: 'Milagros R.', city: 'Arequipa', stars: 5, text: 'Llegó en 2 días a la agencia Shalom. La tela es gruesa, mucho mejor que lo que pedí antes del extranjero.' },
+  { name: 'Jorge Q.', city: 'Lima - SJL', stars: 5, text: 'Pedí en la mañana y llegó en la tarde. Compré por docena para mi tienda, buen precio.' },
+  { name: 'Rosa M.', city: 'Huancayo', stars: 4, text: 'Talla exacta, la vendedora respondió rápido por chat.' },
+];
+
+export default function ProductScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { s, dispatch, product, allProducts } = useStore();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const p = product(id);
+  const [color, setColor] = useState<string | undefined>();
+  const [size, setSize] = useState<string | undefined>();
+  const [qty, setQty] = useState(1);
+  const [sheet, setSheet] = useState<null | 'cart' | 'buy'>(null);
+  const [dept, setDept] = useState(s.address?.department ?? 'Lima');
+  const [deptOpen, setDeptOpen] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const pid = p?.id;
+  useEffect(() => { if (pid) dispatch({ type: 'viewed', productId: pid }); }, [pid, dispatch]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 1800); return () => clearTimeout(t); }, [toast]);
+
+  if (!p) return (<View style={{ flex: 1 }}><Header title="Producto" /><Empty icon="alert-circle-outline" title="No encontrado" text="Este producto ya no está disponible." /></View>);
+
+  const store = getStore(p.store);
+  const market = store ? getMarket(store.market) : null;
+  const imgW = Math.min(width, 520);
+  const fav = s.favorites.includes(p.id);
+  const isLima = dept === 'Lima' || dept === 'Callao';
+  const extra = DEPARTMENTS.find((d) => d.name === dept)?.extra ?? 1;
+  const methods = SHIP_METHODS.filter((m) => (isLima ? !m.provinceOnly : !m.limaOnly && m.id !== 'pickup'));
+  const fastest = methods[0];
+  const unit = unitPrice(p, qty);
+  const nt = nextTier(p, qty);
+  const needsVariant = (p.colors && !color) || (p.sizes && !size);
+  const related = allProducts.filter((x) => x.id !== p.id && (x.category === p.category || x.store === p.store)).slice(0, 6);
+
+  const confirm = () => {
+    if (needsVariant) return;
+    dispatch({ type: 'add', productId: p.id, qty, color, size });
+    if (sheet === 'buy') { setSheet(null); router.push('/checkout'); }
+    else { setSheet(null); setToast('¡Agregado al carrito!'); }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Header
+        title=""
+        transparent
+        right={
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            <Pressable hitSlop={8} onPress={() => dispatch({ type: 'fav', productId: p.id })} style={st.hBtn} accessibilityLabel="Favorito">
+              <Ionicons name={fav ? 'heart' : 'heart-outline'} size={22} color={fav ? C.price : C.text} />
+            </Pressable>
+            <Pressable hitSlop={8} onPress={() => router.push('/cart')} style={st.hBtn} accessibilityLabel="Carrito">
+              <Ionicons name="cart-outline" size={22} color={C.text} />
+            </Pressable>
+          </View>
+        }
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+        <ProductImage p={p} size={imgW} />
+
+        {/* Precio */}
+        <View style={[st.block, { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }]}>
+          {p.tags.includes('flash') && (
+            <View style={st.flashRow}>
+              <Text style={st.flashLabel}><Ionicons name="flash" size={13} /> Oferta relámpago</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ color: C.white, fontSize: 12 }}>Termina en</Text>
+                <Countdown />
+              </View>
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+            <Text style={st.price}>{soles(p.price)}</Text>
+            <Text style={st.old}>{soles(p.oldPrice)}</Text>
+            <Badge text={`-${discount(p)}%`} color={C.price} />
+          </View>
+          <Text style={st.title}>{p.title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+            <Stars value={p.rating} />
+            <Text style={st.meta}>{p.rating} ({compact(p.reviews)}) · {compact(p.sold)} vendidos</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+            {p.tags.includes('peru') && <Badge text="🇵🇪 HECHO EN PERÚ" color="#FFF1E6" fg={C.deal} />}
+            {p.tags.includes('top') && <Badge text="MÁS VENDIDO" color={C.gold} fg={C.text} />}
+            {p.tags.includes('express') && <Badge text="⚡ LLEGA HOY EN LIMA" color={C.brandSoft2} fg={C.brandDeep} />}
+          </View>
+        </View>
+
+        {/* Precio por mayor */}
+        {p.tiers.length > 1 && (
+          <View style={st.block}>
+            <Text style={st.h}>📦 Precio por mayor</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {p.tiers.map((t, i) => {
+                const to = p.tiers[i + 1]?.min;
+                const on = unit === t.price;
+                return (
+                  <View key={t.min} style={[st.tier, on && st.tierOn]}>
+                    <Text style={[st.tierPrice, on && { color: C.brandInk }]}>{soles(t.price)}</Text>
+                    <Text style={st.tierQty}>{to ? `${t.min}–${to - 1} und` : `${t.min}+ und`}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            <Text style={st.note}>El descuento se aplica solo en el carrito. Puedes mezclar colores y tallas.</Text>
+          </View>
+        )}
+
+        {/* Envío */}
+        <View style={st.block}>
+          <Pressable style={st.shipHead} onPress={() => setDeptOpen(true)}>
+            <Ionicons name="location-outline" size={18} color={C.text} />
+            <Text style={{ flex: 1, color: C.text }}>Enviar a <Text style={{ fontWeight: '900' }}>{dept}</Text></Text>
+            <Text style={st.link}>Cambiar</Text>
+          </Pressable>
+          <View style={st.eta}>
+            <Ionicons name={fastest.icon as 'flash'} size={20} color={C.brandDeep} />
+            <View style={{ flex: 1 }}>
+              <Text style={st.etaMain}>Llega: {etaLabel(fastest.minDays + (isLima ? 0 : extra), fastest.maxDays + (isLima ? 0 : extra))}</Text>
+              <Text style={st.meta}>{fastest.name} · {soles(fastest.cost)} · Gratis desde {soles(FREE_SHIPPING_FROM)}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
+            {['Cambios en 7 días', 'Reembolso si no llega', 'Pago seguro'].map((x) => (
+              <Text key={x} style={st.guar}><Ionicons name="shield-checkmark" size={11} color={C.brandDark} /> {x}</Text>
+            ))}
+          </View>
+        </View>
+
+        {/* Tienda + ubicación física */}
+        {store && market && (
+          <Pressable style={st.block} onPress={() => router.push(`/store/${store.id}`)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={[st.storeLogo, { backgroundColor: store.color }]}><Text style={{ fontSize: 22 }}>{store.logo}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '900', color: C.text }}>{store.name} {store.verified && <Ionicons name="checkmark-circle" size={14} color={C.blue} />}</Text>
+                <Text style={st.meta}>⭐ {store.rating} · {compact(store.sales)} ventas · Desde {store.since}</Text>
+              </View>
+              <Text style={st.link}>Ver tienda ›</Text>
+            </View>
+            <View style={st.loc}>
+              <Ionicons name="navigate" size={15} color={C.brandDeep} />
+              <Text style={{ flex: 1, fontSize: 12.5, color: C.text }}>
+                <Text style={{ fontWeight: '800' }}>{market.short}</Text> · {store.gallery} · <Text style={{ fontWeight: '800', color: C.deal }}>{store.level}</Text> · Stand {store.stand}
+              </Text>
+            </View>
+          </Pressable>
+        )}
+
+        {/* Descripción */}
+        <View style={st.block}>
+          <Text style={st.h}>Detalles</Text>
+          <Text style={{ color: C.text, lineHeight: 20 }}>{p.description}</Text>
+          <Text style={[st.meta, { marginTop: 8 }]}>Stock: {p.stock} unidades</Text>
+        </View>
+
+        {/* Opiniones */}
+        <View style={st.block}>
+          <Text style={st.h}>Opiniones ({compact(p.reviews)})</Text>
+          {REVIEWS.map((r) => (
+            <View key={r.name} style={st.review}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontWeight: '800', color: C.text }}>{r.name} <Text style={st.meta}>· {r.city}</Text></Text>
+                <Stars value={r.stars} size={11} />
+              </View>
+              <Text style={{ color: C.text, marginTop: 4, lineHeight: 19 }}>{r.text}</Text>
+            </View>
+          ))}
+        </View>
+
+        <SectionTitle title="También te puede gustar" />
+        <ProductGrid products={related} />
+      </ScrollView>
+
+      {/* Barra de compra */}
+      <View style={[st.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <Pressable style={st.bIcon} onPress={() => store && router.push(`/store/${store.id}`)}>
+          <Ionicons name="storefront-outline" size={22} color={C.text} /><Text style={st.bIconText}>Tienda</Text>
+        </Pressable>
+        <Pressable style={st.bIcon} onPress={() => setToast('Chat con la tienda (próximamente)')}>
+          <Ionicons name="chatbubble-ellipses-outline" size={22} color={C.text} /><Text style={st.bIconText}>Chat</Text>
+        </Pressable>
+        <Button title="Al carrito" variant="brand" style={{ flex: 1 }} onPress={() => setSheet('cart')} />
+        <Button title="Comprar" variant="deal" style={{ flex: 1 }} onPress={() => setSheet('buy')} />
+      </View>
+
+      {!!toast && <View style={st.toast}><Ionicons name="checkmark-circle" size={18} color={C.white} /><Text style={{ color: C.white, fontWeight: '700' }}>{toast}</Text></View>}
+
+      {/* Selector de variantes */}
+      <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
+        <Pressable style={st.sheetBg} onPress={() => setSheet(null)} />
+        <View style={[st.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <ProductImage p={p} size={90} radius={10} />
+            <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+              <Text style={st.price}>{soles(unit)}</Text>
+              {unit < p.price && <Text style={{ color: C.brandDeep, fontWeight: '800', fontSize: 12 }}>✓ Precio por mayor</Text>}
+              {nt && <Text style={{ color: C.deal, fontSize: 12, fontWeight: '700' }}>Lleva {nt.min - qty} más → {soles(nt.price)} c/u</Text>}
+            </View>
+            <Pressable onPress={() => setSheet(null)} hitSlop={10}><Ionicons name="close" size={24} color={C.sub} /></Pressable>
+          </View>
+          {p.colors && (
+            <>
+              <Text style={st.optTitle}>Color</Text>
+              <View style={st.opts}>{p.colors.map((c) => <Pressable key={c} onPress={() => setColor(c)} style={[st.opt, color === c && st.optOn]}><Text style={[st.optText, color === c && st.optTextOn]}>{c}</Text></Pressable>)}</View>
+            </>
+          )}
+          {p.sizes && (
+            <>
+              <Text style={st.optTitle}>Talla</Text>
+              <View style={st.opts}>{p.sizes.map((z) => <Pressable key={z} onPress={() => setSize(z)} style={[st.opt, { minWidth: 48, alignItems: 'center' }, size === z && st.optOn]}><Text style={[st.optText, size === z && st.optTextOn]}>{z}</Text></Pressable>)}</View>
+            </>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
+            <Text style={st.optTitle}>Cantidad</Text>
+            <Stepper value={qty} onChange={setQty} />
+          </View>
+          <Button
+            title={needsVariant ? 'Elige color y talla' : sheet === 'buy' ? `Comprar ahora · ${soles(unit * qty)}` : `Agregar al carrito · ${soles(unit * qty)}`}
+            variant={sheet === 'buy' ? 'deal' : 'primary'}
+            disabled={!!needsVariant}
+            style={{ marginTop: 18 }}
+            onPress={confirm}
+          />
+        </View>
+      </Modal>
+
+      {/* Selector de departamento */}
+      <Modal visible={deptOpen} transparent animationType="slide" onRequestClose={() => setDeptOpen(false)}>
+        <Pressable style={st.sheetBg} onPress={() => setDeptOpen(false)} />
+        <View style={[st.sheet, { maxHeight: '70%' }]}>
+          <Text style={[st.h, { marginBottom: 8 }]}>¿A dónde lo enviamos?</Text>
+          <ScrollView>
+            <View style={st.opts}>
+              {DEPARTMENTS.map((d) => (
+                <Pressable key={d.name} style={[st.opt, dept === d.name && st.optOn]} onPress={() => { setDept(d.name); setDeptOpen(false); }}>
+                  <Text style={[st.optText, dept === d.name && st.optTextOn]}>{d.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  hBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
+  block: { backgroundColor: C.white, marginTop: 10, padding: 14, borderRadius: R.lg },
+  flashRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.deal, marginHorizontal: -14, marginTop: -14, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  flashLabel: { color: C.white, fontWeight: '900' },
+  price: { fontSize: 26, fontWeight: '900', color: C.price },
+  old: { fontSize: 14, color: C.mute, textDecorationLine: 'line-through' },
+  title: { fontSize: 16, color: C.text, marginTop: 6, lineHeight: 22 },
+  meta: { fontSize: 12, color: C.sub },
+  h: { fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 10 },
+  tier: { flex: 1, borderWidth: 1.5, borderColor: C.border, borderRadius: R.md, paddingVertical: 10, alignItems: 'center' },
+  tierOn: { borderColor: C.brandDark, backgroundColor: C.brandSoft },
+  tierPrice: { fontWeight: '900', fontSize: 15, color: C.price },
+  tierQty: { fontSize: 11, color: C.sub, marginTop: 2 },
+  note: { fontSize: 11.5, color: C.sub, marginTop: 8 },
+  shipHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  link: { color: C.brandDeep, fontWeight: '800', fontSize: 12.5 },
+  eta: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 10 },
+  etaMain: { fontWeight: '900', color: C.brandInk },
+  guar: { fontSize: 11, color: C.sub },
+  storeLogo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  loc: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.bg, borderRadius: R.md, padding: 10, marginTop: 10 },
+  review: { borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 10 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.white, paddingHorizontal: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border },
+  bIcon: { alignItems: 'center', width: 46 },
+  bIconText: { fontSize: 10, color: C.text },
+  toast: { position: 'absolute', alignSelf: 'center', top: '45%', backgroundColor: 'rgba(0,0,0,0.8)', paddingHorizontal: 18, paddingVertical: 12, borderRadius: R.md, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  optTitle: { fontWeight: '800', color: C.text, marginTop: 14, marginBottom: 8 },
+  opts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  opt: { borderWidth: 1.5, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: C.white },
+  optOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
+  optText: { color: C.text, fontSize: 13 },
+  optTextOn: { color: C.brandDeep, fontWeight: '800' },
+});
