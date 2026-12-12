@@ -41,7 +41,7 @@ npx eas-cli@latest build --platform ios       # requiere cuenta Apple Developer
 npx eas-cli@latest submit --platform android
 ```
 
-Identificadores: `pe.tomanga.app` (Android e iOS), en `app.json`.
+Identificadores: `pe.tomanga.app` (Android e iOS), en `app.config.ts`.
 
 ## Estructura
 
