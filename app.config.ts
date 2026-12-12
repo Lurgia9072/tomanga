@@ -1,7 +1,12 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { existsSync } = require('fs') as { existsSync: (p: string) => boolean };
 
 // Los valores de Firebase y Google se leen de variables de entorno (archivo .env, ver .env.example).
 // Nunca pongas aquí la clave privada de la cuenta de servicio: esa solo va en un servidor.
+// Solo se usan si el archivo existe de verdad (si no, Expo falla al leer la configuración).
+const fileIfExists = (path?: string) => (path && existsSync(path) ? path : undefined);
+
 const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -16,7 +21,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'pe.tomanga.app',
-    googleServicesFile: process.env.GOOGLE_SERVICES_PLIST,
+    googleServicesFile: fileIfExists(process.env.GOOGLE_SERVICES_PLIST),
   },
   android: {
     package: 'pe.tomanga.app',
@@ -25,7 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: './assets/android-icon-foreground.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
+    googleServicesFile: fileIfExists(process.env.GOOGLE_SERVICES_JSON),
     predictiveBackGestureEnabled: false,
   },
   web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png' },
