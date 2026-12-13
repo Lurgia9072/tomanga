@@ -63,7 +63,7 @@ export function SellerDashboard() {
           <StoreLogo uri={seller.logoUri} emoji={seller.logoUri ? undefined : seller.logo} color={seller.color} name={seller.storeName} size={46} style={st.logoBox} />
           <View style={{ flex: 1 }}>
             <Text style={st.name}>{seller.storeName}</Text>
-            <Text style={st.loc} numberOfLines={1}>📍 {seller.gallery} · {seller.level} · Stand {seller.stand}</Text>
+            <Text style={st.loc} numberOfLines={1}>📍 {seller.gallery ? `${seller.gallery} · ${seller.level} · Stand ${seller.stand}` : [seller.address, seller.area].filter(Boolean).join(' · ')}</Text>
           </View>
           <Pressable style={st.switch} onPress={() => dispatch({ type: 'mode', mode: 'buyer' })}>
             <Ionicons name="bag-handle" size={14} color={C.brandInk} />

@@ -1,14 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuildingMap, LEVELS } from '../../components/BuildingMap';
+import { MapPicker } from '../../components/MapPicker';
 import { LogoMark } from '../../components/Logo';
 import { Button, Chip, Empty, Header, StoreLogo } from '../../components/ui';
 import { SALE_MODES } from '../../data/business';
 import { CATEGORIES, MARKETS, type MarketId, type SaleType } from '../../data/catalog';
+import { DEPT_POINTS, MARKET_POINTS, distanceKm, placeFromPoint, searchPlaces, type Point } from '../../data/places';
 import { useAuth } from '../../lib/auth';
+import { customerPoint } from '../../lib/delivery';
 import { pickLogo } from '../../lib/logo';
 import { sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R, shadow } from '../../lib/theme';
@@ -38,7 +42,14 @@ export default function Onboarding() {
   const [social, setSocial] = useState(sp?.social ?? '');
   const [legalName, setLegalName] = useState(sp?.legalName ?? '');
   const [categories, setCategories] = useState<string[]>(sp?.categories ?? []);
-  const [market, setMarket] = useState<MarketId>((sp?.market as MarketId) ?? 'gamarra');
+  const startPoint = sp?.point ?? (sp?.market ? MARKET_POINTS[sp.market as MarketId] : undefined) ?? (s.location ? customerPoint(s.location) : undefined) ?? DEPT_POINTS.Lima;
+  const [point, setPoint] = useState<Point>(startPoint);
+  const [pinned, setPinned] = useState(!!(sp?.point || sp?.market));
+  const [address, setAddress] = useState(sp?.address ?? '');
+  const [inGallery, setInGallery] = useState(sp ? !!sp.gallery : false);
+  const [placeQ, setPlaceQ] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState('');
   const [gallery, setGallery] = useState(sp?.gallery ?? '');
   const [level, setLevel] = useState(sp?.level ?? 'Piso 1');
   const [stand, setStand] = useState(sp?.stand ?? '');
@@ -65,9 +76,38 @@ export default function Onboarding() {
   const ok = [
     true,
     storeName.trim().length > 2 && categories.length > 0 && /^9\d{8}$/.test(phone) && (!email || /^\S+@\S+\.\S+$/.test(email)),
-    gallery.trim().length > 2 && stand.trim().length > 0,
+    pinned && address.trim().length > 3 && (!inGallery || (gallery.trim().length > 2 && stand.trim().length > 0)),
     /^(\d{8}|\d{11})$/.test(ruc) && /^9\d{8}$/.test(yape) && terms,
   ];
+
+  const place = placeFromPoint(point);
+  const areaLabel = place.district ?? place.department;
+  const nearMarket = MARKETS.find((m) => distanceKm(MARKET_POINTS[m.id], point) < 0.6);
+  const placeHits = placeQ.trim().length < 2 ? [] : searchPlaces(placeQ);
+
+  const pin = (p: Point) => { setPoint(p); setPinned(true); };
+
+  const useGps = async () => {
+    setLocError('');
+    setLocating(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) { setLocError('Activa el permiso de ubicación, o busca tu distrito.'); return; }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      pin(p);
+      // En el celular, completamos la dirección con el nombre de la calle.
+      if (native && !address.trim()) {
+        const [g] = await Location.reverseGeocodeAsync({ latitude: p.lat, longitude: p.lng }).catch(() => []);
+        const line = [g?.street, g?.streetNumber].filter(Boolean).join(' ');
+        if (line) setAddress(line);
+      }
+    } catch {
+      setLocError('No pudimos obtener tu ubicación. Mueve el mapa o busca tu distrito.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const chooseLogo = async (source: 'gallery' | 'camera') => {
     setLogoError('');
@@ -79,7 +119,7 @@ export default function Onboarding() {
   const save = () => {
     dispatch({
       type: 'seller',
-      seller: { sale, maker, storeName: storeName.trim(), logoUri, phone, email: email || undefined, social: social.trim() || undefined, legalName: legalName.trim() || undefined, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
+      seller: { sale, maker, storeName: storeName.trim(), logoUri, phone, email: email || undefined, social: social.trim() || undefined, legalName: legalName.trim() || undefined, categories, market: nearMarket?.id ?? '', point, address: address.trim(), area: areaLabel, department: place.department, gallery: inGallery ? gallery.trim() : '', level, stand: inGallery ? stand.trim() : '', reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
     });
     if (editing) router.back();
     else setDone(true);
@@ -227,22 +267,65 @@ export default function Onboarding() {
 
         {step === 2 && (
           <>
-            <Text style={st.q}>¿Dónde está tu stand?</Text>
-            <Text style={st.help}>Así los clientes que prefieren ir en persona te encuentran sin perderse, y el motorizado sabe dónde recoger.</Text>
+            <Text style={st.q}>¿Dónde está tu tienda?</Text>
+            <Text style={st.help}>Marca tu tienda en el mapa: puede estar en un emporio, una galería, un mercado de provincia, tu casa o tu taller. Así calculamos la entrega y el motorizado sabe dónde recoger.</Text>
             <View style={st.card}>
-              <Text style={[st.label, { marginTop: 0 }]}>Mercado</Text>
-              <View style={st.wrap}>{MARKETS.map((m) => <Chip key={m.id} label={`${m.emoji} ${m.short}`} active={market === m.id} onPress={() => setMarket(m.id)} />)}</View>
-              <F label="Galería o edificio" value={gallery} onChange={setGallery} placeholder="Ej. Galería Guizado" />
-              <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={st.label}>Piso o sótano</Text>
-                  <View style={st.wrap}>{[...LEVELS].reverse().map((l) => <Chip key={l} label={l} active={level === l} onPress={() => setLevel(l)} />)}</View>
-                </View>
-                <View style={{ paddingTop: 34 }}><BuildingMap level={level} width={100} /></View>
+              <Pressable style={st.gpsBtn} onPress={useGps} disabled={locating}>
+                {locating ? <ActivityIndicator color={C.white} /> : <Ionicons name="locate" size={18} color={C.white} />}
+                <Text style={st.gpsText}>{locating ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}</Text>
+              </Pressable>
+              {!!locError && <Text style={[st.hint, { color: C.deal }]}>{locError}</Text>}
+
+              <View style={st.searchBox}>
+                <Ionicons name="search" size={16} color={C.mute} />
+                <TextInput value={placeQ} onChangeText={setPlaceQ} placeholder="O busca tu distrito o ciudad" placeholderTextColor={C.mute} style={st.searchInput} />
               </View>
-              <F label="Número de stand" value={stand} onChange={setStand} placeholder="Ej. 104 o B-27" />
-              <F label="Referencia (opcional)" value={reference} onChange={setReference} placeholder="Ej. bajando la escalera, a la derecha" />
+              {placeHits.length > 0 && (
+                <View style={st.hits}>
+                  {placeHits.map((h) => (
+                    <Pressable key={h.label} style={st.hit} onPress={() => { setPlaceQ(''); pin(h.point); }}>
+                      <Ionicons name="location-outline" size={16} color={C.brandDeep} />
+                      <Text style={{ flex: 1, color: C.text }}>{h.label}</Text>
+                      <Text style={{ color: C.mute, fontSize: 12 }}>{h.sub}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <MapPicker value={point} onChange={pin} hint={pinned ? undefined : 'Mueve el mapa hasta tu tienda'} />
+              <View style={st.placeRow}>
+                <Ionicons name={pinned ? 'checkmark-circle' : 'information-circle-outline'} size={18} color={pinned ? C.brandDeep : C.mute} />
+                <Text style={{ flex: 1, fontSize: 13, color: C.text }}>
+                  {pinned ? <>Tu tienda está en <Text style={{ fontWeight: '900' }}>{nearMarket ? `${nearMarket.short} · ` : ''}{areaLabel}</Text></> : 'Aún no marcas tu tienda en el mapa.'}
+                </Text>
+              </View>
+              <Text style={st.label}>¿Atajo? Toca tu emporio</Text>
+              <View style={st.wrap}>{MARKETS.map((m) => <Chip key={m.id} label={`${m.emoji} ${m.short}`} active={nearMarket?.id === m.id} onPress={() => pin(MARKET_POINTS[m.id])} />)}</View>
+
+              <F label="Dirección (calle y número)" value={address} onChange={setAddress} placeholder="Ej. Av. Perú 1234 o Jr. Gamarra 1050" />
+              <F label="Referencia (opcional)" value={reference} onChange={setReference} placeholder="Ej. frente al parque, puerta verde" />
             </View>
+
+            <Pressable style={st.makerRow} onPress={() => setInGallery(!inGallery)} accessibilityRole="checkbox" accessibilityState={{ checked: inGallery }}>
+              <Ionicons name={inGallery ? 'checkbox' : 'square-outline'} size={22} color={inGallery ? C.brandDeep : C.mute} />
+              <View style={{ flex: 1 }}>
+                <Text style={st.typeName}>Mi tienda está dentro de una galería o centro comercial</Text>
+                <Text style={st.typeText}>Agrega el piso y el stand para que te encuentren sin perderse.</Text>
+              </View>
+            </Pressable>
+            {inGallery && (
+              <View style={st.card}>
+                <F label="Galería, centro comercial o edificio" value={gallery} onChange={setGallery} placeholder="Ej. Galería Guizado" />
+                <View style={{ flexDirection: 'row', gap: 14, marginTop: 4 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.label}>Piso o sótano</Text>
+                    <View style={st.wrap}>{[...LEVELS].reverse().map((l) => <Chip key={l} label={l} active={level === l} onPress={() => setLevel(l)} />)}</View>
+                  </View>
+                  <View style={{ paddingTop: 34 }}><BuildingMap level={level} width={100} /></View>
+                </View>
+                <F label="Número de stand o tienda" value={stand} onChange={setStand} placeholder="Ej. 104 o B-27" />
+              </View>
+            )}
           </>
         )}
 
@@ -346,6 +429,13 @@ const st = StyleSheet.create({
   logoBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 8 },
   logoBtnText: { fontSize: 13, fontWeight: '800', color: C.brandDeep },
   hint: { fontSize: 12, color: C.sub, lineHeight: 17 },
+  gpsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.brandDeep, borderRadius: R.pill, paddingVertical: 12, marginBottom: 10 },
+  gpsText: { color: C.white, fontWeight: '900', fontSize: 14.5 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: C.border, borderRadius: R.md, paddingHorizontal: 12, marginBottom: 10 },
+  searchInput: { flex: 1, paddingVertical: 11, fontSize: 14.5, color: C.text },
+  hits: { borderWidth: 1, borderColor: C.border, borderRadius: R.md, marginTop: -4, marginBottom: 10, overflow: 'hidden' },
+  hit: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 46, fontSize: 15, color: C.text },
   note: { flexDirection: 'row', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 14 },
   terms: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 14 },

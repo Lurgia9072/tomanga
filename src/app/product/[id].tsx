@@ -6,9 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { SearchBar } from '../../components/SearchBar';
 import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper, StoreLogo } from '../../components/ui';
-import { getMarket } from '../../data/catalog';
+import { storeArea } from '../../data/catalog';
 import { FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
-import { estimateDelivery, isLimaDept } from '../../lib/delivery';
+import { estimateDelivery, isLimaDept, storeOrigin } from '../../lib/delivery';
 import { DWELL_MIN_SECS, DWELL_SUGGEST_SECS, similarTo } from '../../lib/foryou';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
@@ -58,11 +58,10 @@ export default function ProductScreen() {
   if (!p) return (<View style={{ flex: 1 }}><Header title="Producto" /><Empty icon="alert-circle-outline" title="No encontrado" text="Este producto ya no está disponible." /></View>);
 
   const store = storeOf(p.store);
-  const market = store ? getMarket(store.market) : null;
   const imgW = Math.min(width, 520);
   const fav = s.favorites.includes(p.id);
   const loc = s.location;
-  const eta = estimateDelivery(store ? [store.market] : ['gamarra'], loc, now);
+  const eta = estimateDelivery([storeOrigin(store)], loc, now);
   const isLima = !loc || isLimaDept(loc.department);
   const shipWith = SHIP_METHODS.find((m) => m.id === (isLima ? (eta.minDays === 0 ? 'express' : 'standard') : 'agency'))!;
   const sale = saleType(p);
@@ -238,7 +237,7 @@ export default function ProductScreen() {
         </View>
 
         {/* Tienda + ubicación física */}
-        {store && market && (
+        {store && (
           <Pressable style={st.block} onPress={() => router.push(`/store/${store.id}`)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <StoreLogo uri={store.logoUri} emoji={store.logo} color={store.color} name={store.name} size={44} />
@@ -251,7 +250,9 @@ export default function ProductScreen() {
             <View style={st.loc}>
               <Ionicons name="navigate" size={15} color={C.brandDeep} />
               <Text style={{ flex: 1, fontSize: 12.5, color: C.text }}>
-                <Text style={{ fontWeight: '800' }}>{market.short}</Text> · {store.gallery} · <Text style={{ fontWeight: '800', color: C.deal }}>{store.level}</Text> · Stand {store.stand}
+                <Text style={{ fontWeight: '800' }}>{storeArea(store)}</Text>
+                {store.gallery ? <> · {store.gallery}{!!store.level && <> · <Text style={{ fontWeight: '800', color: C.deal }}>{store.level}</Text></>}</> : store.address ? ` · ${store.address}` : ''}
+                {!!store.stand && ` · Stand ${store.stand}`}
               </Text>
             </View>
           </Pressable>

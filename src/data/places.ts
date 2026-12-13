@@ -85,3 +85,13 @@ export function placeFromPoint(p: Point): { department: string; district?: strin
   const dept = Object.entries(DEPT_POINTS).map(([name, pt]) => ({ name, km: distanceKm(p, pt) })).sort((a, b) => a.km - b.km)[0];
   return { department: dept.name };
 }
+
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Busca distritos de Lima/Callao y departamentos por nombre (sin tildes). */
+export function searchPlaces(q: string): { label: string; sub: string; point: Point }[] {
+  const k = fold(q.trim());
+  const districts = LIMA_DISTRICTS.filter((d) => fold(d.name).includes(k)).map((d) => ({ label: d.name, sub: d.dept, point: { lat: d.lat, lng: d.lng } }));
+  const depts = Object.entries(DEPT_POINTS).filter(([n]) => fold(n).includes(k)).map(([n, pt]) => ({ label: n, sub: 'Departamento', point: pt }));
+  return [...districts, ...depts].slice(0, 6);
+}

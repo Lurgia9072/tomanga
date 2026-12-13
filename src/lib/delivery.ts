@@ -1,4 +1,4 @@
-import type { MarketId } from '../data/catalog';
+import type { MarketId, Store } from '../data/catalog';
 import { DEPARTMENTS, SAME_DAY_CUTOFF } from '../data/peru';
 import { DEPT_POINTS, LIMA_DISTRICTS, MARKET_POINTS, distanceKm, type Point } from '../data/places';
 import { addDays, shortDate } from './utils';
@@ -18,6 +18,27 @@ export function customerPoint(loc: CustomerLocation): Point | undefined {
   if (loc.point) return loc.point;
   const d = loc.district && LIMA_DISTRICTS.find((x) => x.name === loc.district);
   return d || DEPT_POINTS[loc.department];
+}
+
+/** Origen de un envío: un mercado conocido o el punto exacto de una tienda. */
+export type Origin = MarketId | Point;
+const originPoint = (o: Origin): Point => (typeof o === 'string' ? MARKET_POINTS[o] : o);
+
+/** Dónde despacha una tienda: su punto en el mapa o la entrada de su mercado. */
+export function storeOrigin(st?: Pick<Store, 'market' | 'point'> | null): Origin {
+  return st?.point ?? st?.market ?? 'gamarra';
+}
+
+/** Km de un origen (mercado o tienda) al cliente. */
+export function kmTo(o: Origin, loc: CustomerLocation | null) {
+  const p = loc && customerPoint(loc);
+  return p ? distanceKm(originPoint(o), p) : undefined;
+}
+
+/** Departamento de un punto, si está fuera de Lima y Callao (tiendas de provincia). */
+function provinceOf(p: Point): string | undefined {
+  if (distanceKm(p, MARKET_POINTS.gamarra) < 70) return undefined;
+  return Object.entries(DEPT_POINTS).map(([name, pt]) => ({ name, km: distanceKm(p, pt) })).sort((a, b) => a.km - b.km)[0]?.name;
 }
 
 /** Km de la tienda (su mercado) al cliente. */
@@ -49,10 +70,11 @@ const fmtKm = (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km).toString
  * - Lima lejos: 1 a 2 días.
  * - Provincias: envío por agencia, 2 a 4 días + los días extra del departamento.
  */
-export function estimateDelivery(markets: MarketId[], loc: CustomerLocation | null, now: number): Eta {
+export function estimateDelivery(origins: Origin[], loc: CustomerLocation | null, now: number): Eta {
   const date = new Date(now);
   const beforeCutoff = date.getHours() < SAME_DAY_CUTOFF;
-  const uniq = [...new Set(markets)];
+  const uniq = [...new Set(origins.map((o) => (typeof o === 'string' ? o : `${o.lat.toFixed(4)},${o.lng.toFixed(4)}`)))].map((k) => origins.find((o) => (typeof o === 'string' ? o : `${o.lat.toFixed(4)},${o.lng.toFixed(4)}`) === k)!);
+  const provinces = uniq.map((o) => provinceOf(originPoint(o))).filter((d): d is string => !!d);
   let min: number;
   let max: number;
   let reason: string;
@@ -61,8 +83,17 @@ export function estimateDelivery(markets: MarketId[], loc: CustomerLocation | nu
   if (!loc) {
     min = beforeCutoff ? 0 : 1; max = 2;
     reason = 'Elige tu ubicación para ver la fecha exacta';
+  } else if (provinces.length) {
+    // Tienda de provincia: reparto local si el cliente está cerca, si no, por agencia.
+    km = Math.max(0, ...uniq.map((o) => kmTo(o, loc) ?? 500));
+    if (km <= 30) { min = beforeCutoff ? 0 : 1; max = 1; reason = `La tienda está a ${fmtKm(km)} km de ti`; }
+    else {
+      const extra = isLimaDept(loc.department) ? 1 : DEPARTMENTS.find((d) => d.name === loc.department)?.extra ?? 1;
+      min = 2 + extra; max = 4 + extra;
+      reason = `Envío por agencia (Shalom, Olva) desde ${provinces[0]} · ${Math.round(km)} km`;
+    }
   } else if (isLimaDept(loc.department)) {
-    km = Math.max(0, ...uniq.map((m) => kmToMarket(m, loc) ?? 10));
+    km = Math.max(0, ...uniq.map((o) => kmTo(o, loc) ?? 10));
     if (km <= 15) { min = beforeCutoff ? 0 : 1; max = min; }
     else if (km <= 30) { min = 1; max = 1; }
     else { min = 1; max = 2; }

@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProductGrid } from '../../components/ProductCard';
 import { Badge, Button, Chip, Empty, Header, StoreLogo } from '../../components/ui';
 import { BuildingMap } from '../../components/BuildingMap';
-import { getMarket } from '../../data/catalog';
+import { getMarket, mapsUrl, storeArea } from '../../data/catalog';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { compact } from '../../lib/utils';
@@ -30,7 +30,7 @@ export default function StoreScreen() {
             <StoreLogo uri={store.logoUri} emoji={store.logo} color={store.color} name={store.name} size={64} style={st.logo} />
             <View style={{ flex: 1 }}>
               <Text style={st.name}>{store.name} {store.verified && <Ionicons name="checkmark-circle" size={16} color={C.blue} />}</Text>
-              <Text style={st.meta}>{market.short} · Desde {store.since}</Text>
+              <Text style={st.meta}>{storeArea(store)} · Desde {store.since}</Text>
               <View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
                 {store.wholesale && <Badge text="MAYORISTA" color={C.white} fg={C.brandDeep} />}
                 {store.madeInPeru && <Badge text="FABRICANTE" flag color={C.white} fg={C.deal} />}
@@ -55,14 +55,19 @@ export default function StoreScreen() {
           <Text style={st.h}>📍 Cómo encontrar la tienda</Text>
           <View style={{ flexDirection: 'row', gap: 14 }}>
             <View style={{ flex: 1, gap: 8 }}>
-              <Info label="Mercado" value={market.name} />
-              <Info label="Galería" value={store.gallery} />
-              <Info label="Nivel" value={store.level} highlight />
-              <Info label="Stand" value={store.stand} highlight />
-              <Info label="Referencia" value={store.reference} />
+              {!!market && <Info label="Mercado" value={market.name} />}
+              {!!store.address && <Info label="Dirección" value={[store.address, !market && store.area].filter(Boolean).join(", ")} />}
+              {!!store.gallery && <Info label="Galería o centro comercial" value={store.gallery} />}
+              {!!store.gallery && !!store.level && <Info label="Nivel" value={store.level} highlight />}
+              {!!store.stand && <Info label="Stand" value={store.stand} highlight />}
+              {!!store.reference && <Info label="Referencia" value={store.reference} />}
             </View>
-            <BuildingMap level={store.level} />
+            {!!store.gallery && !!store.level && <BuildingMap level={store.level} />}
           </View>
+          <Pressable style={st.mapsBtn} onPress={() => Linking.openURL(mapsUrl(store))}>
+            <Ionicons name="map-outline" size={16} color={C.brandDeep} />
+            <Text style={{ fontWeight: '800', color: C.brandDeep }}>Cómo llegar en Google Maps</Text>
+          </Pressable>
           <View style={st.tip}>
             <Ionicons name="bulb-outline" size={16} color={C.brandDeep} />
             <Text style={{ flex: 1, fontSize: 12, color: C.brandInk }}>¿No quieres ir? Compra aquí y elige <Text style={{ fontWeight: '800' }}>Recojo en tienda</Text>: te lo tienen listo y empaquetado.</Text>
@@ -100,4 +105,5 @@ const st = StyleSheet.create({
   block: { backgroundColor: C.white, margin: 12, marginBottom: 0, borderRadius: R.lg, padding: 14 },
   h: { fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 12 },
   tip: { flexDirection: 'row', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 14 },
+  mapsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: C.brand, borderRadius: R.pill, paddingVertical: 10, marginTop: 12 },
 });

@@ -1,3 +1,4 @@
+import type { Point } from './places';
 // Datos de ejemplo para el prototipo. En producción vienen del backend (ver docs/ARQUITECTURA.md).
 
 export type MarketId = 'gamarra' | 'mesa-redonda' | 'capon' | 'hueco' | 'polvos-azules';
@@ -16,7 +17,14 @@ export interface Market {
 export interface Store {
   id: string;
   name: string;
-  market: MarketId;
+  /** Emporio donde está; vacío si es una tienda propia, taller o tienda de provincia. */
+  market?: MarketId;
+  /** Punto exacto en el mapa (tiendas registradas por el vendedor). */
+  point?: Point;
+  /** Dirección o zona visible: "Av. Perú 1234, San Martín de Porres". */
+  address?: string;
+  /** Distrito o ciudad corta: "Los Olivos", "Arequipa". */
+  area?: string;
   gallery: string; // galería / edificio
   level: string; // sótano o piso
   stand: string;
@@ -171,6 +179,15 @@ export const PRODUCTS: Product[] = seeds.map(([id, title, category, store, retai
 
 export const getProduct = (id: string) => PRODUCTS.find((p) => p.id === id);
 export const getStore = (id: string) => STORES.find((s) => s.id === id);
-export const getMarket = (id: MarketId) => MARKETS.find((m) => m.id === id)!;
+/** Zona corta de una tienda: su emporio o su distrito/ciudad. */
+export const storeArea = (st: Store) => MARKETS.find((m) => m.id === st.market)?.short ?? st.area ?? 'Perú';
+
+/** Link a Google Maps con el punto de la tienda (o su emporio). */
+export function mapsUrl(st: Store) {
+  const q = st.point ? `${st.point.lat},${st.point.lng}` : encodeURIComponent(`${st.gallery} ${MARKETS.find((m) => m.id === st.market)?.name ?? ''} Lima`);
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
+}
+
+export const getMarket = (id?: MarketId) => (id ? MARKETS.find((m) => m.id === id) : undefined);
 
 export const SEARCH_TRENDS = ['polo pima', 'jean mom', 'peluche llama', 'pijama polar', 'chompa alpaca', 'útiles escolares', 'árbol de navidad', 'audífonos'];

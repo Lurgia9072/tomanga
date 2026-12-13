@@ -57,14 +57,15 @@ export default function Negocio() {
 
         {/* Ubicación del stand */}
         <View style={st.card}>
-          <Text style={st.h}>📍 Ubicación del stand</Text>
+          <Text style={st.h}>📍 Ubicación de la tienda</Text>
           <View style={{ flexDirection: 'row', gap: 14 }}>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text style={st.label}>Mercado</Text><Text style={st.value}>{market?.name}</Text>
-              <Text style={st.label}>Galería</Text><Text style={st.value}>{sp.gallery}</Text>
-              <Text style={st.label}>Nivel · Stand</Text><Text style={[st.value, { color: C.deal }]}>{sp.level} · {sp.stand}</Text>
+              <Text style={st.label}>Zona</Text><Text style={st.value}>{[market?.name, sp.area].filter(Boolean).join(' · ') || 'Sin marcar en el mapa'}</Text>
+              {!!sp.address && <><Text style={st.label}>Dirección</Text><Text style={st.value}>{sp.address}</Text></>}
+              {!!sp.gallery && <><Text style={st.label}>Galería</Text><Text style={st.value}>{sp.gallery}</Text></>}
+              {!!sp.gallery && <><Text style={st.label}>Nivel · Stand</Text><Text style={[st.value, { color: C.deal }]}>{sp.level} · {sp.stand}</Text></>}
             </View>
-            <BuildingMap level={sp.level} />
+            {!!sp.gallery && <BuildingMap level={sp.level} />}
           </View>
         </View>
 

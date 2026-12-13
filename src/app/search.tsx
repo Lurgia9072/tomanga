@@ -9,7 +9,7 @@ import { Chip, Empty } from '../components/ui';
 import { CATEGORIES, MARKETS, SEARCH_TRENDS, type MarketId } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
-import { kmToMarket } from '../lib/delivery';
+import { kmTo, storeOrigin } from '../lib/delivery';
 import { rankForYou } from '../lib/foryou';
 import { saleType } from '../lib/utils';
 import { analyzePhoto, matchProducts, type PhotoMatch } from '../lib/vision';
@@ -88,7 +88,7 @@ export default function Search() {
     });
     // "Para ti": primero lo que coincide con lo que le interesa (tiempo mirando cada categoría).
     const sorted = sort === 'relevance' && !photo ? rankForYou(list, s.interest) : [...list];
-    if (sort === 'near') sorted.sort((a, b) => (kmToMarket(storeOf(a.store)?.market ?? 'gamarra', s.location) ?? 0) - (kmToMarket(storeOf(b.store)?.market ?? 'gamarra', s.location) ?? 0));
+    if (sort === 'near') sorted.sort((a, b) => (kmTo(storeOrigin(storeOf(a.store)), s.location) ?? 0) - (kmTo(storeOrigin(storeOf(b.store)), s.location) ?? 0));
     if (photo && sort === 'relevance') {
       // Orden por parecido según Google Vision; sin reconocimiento, por más vendidos.
       const rank = new Map(photoMatch?.ranked.map((p, i) => [p.id, i]));

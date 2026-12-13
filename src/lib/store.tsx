@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { getStore, PRODUCTS, type MarketId, type Product, type SaleType, type Store } from '../data/catalog';
 import type { PaymentId, ShipMethod } from '../data/peru';
+import type { Point } from '../data/places';
 import type { CustomerLocation } from './delivery';
 import { livePrice } from './pricing';
 import { nowMs, shortDate, unitPrice } from './utils';
@@ -71,7 +72,16 @@ export interface SellerProfile {
   reference: string;
   createdAt: number;
   storeName: string;
-  market: string;
+  /** Emporio (gamarra, mesa-redonda…) si la tienda está en uno; vacío si no. */
+  market?: string;
+  /** Punto marcado en el mapa. */
+  point?: Point;
+  /** Calle y número: "Av. Perú 1234". */
+  address?: string;
+  /** Distrito o ciudad, calculado del mapa: "Los Olivos". */
+  area?: string;
+  department?: string;
+  /** Galería, centro comercial o edificio (opcional). */
   gallery: string;
   level: string;
   stand: string;
@@ -315,8 +325,9 @@ export function sellerMaker(sp: SellerProfile): boolean {
 
 function sellerStore(sp: SellerProfile, followers: number): Store {
   return {
-    id: MY_STORE_ID, name: sp.storeName, market: sp.market as MarketId, gallery: sp.gallery, level: sp.level,
-    stand: sp.stand, reference: sp.reference || 'Pregunta por la tienda en la entrada de la galería',
+    id: MY_STORE_ID, name: sp.storeName, market: (sp.market || undefined) as MarketId | undefined, point: sp.point,
+    address: sp.address, area: sp.area, gallery: sp.gallery, level: sp.gallery ? sp.level : '',
+    stand: sp.stand, reference: sp.reference,
     rating: 5, followers, sales: 0, verified: false, wholesale: sellerSale(sp) !== 'menor',
     madeInPeru: sellerMaker(sp), responseMin: 10, logo: sp.logo || '🏪', logoUri: sp.logoUri, color: sp.color || '#E5F0C8',
     since: new Date(sp.createdAt).getFullYear(), ships: 'Despacha el mismo día',

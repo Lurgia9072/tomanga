@@ -7,7 +7,7 @@ import { ProductImage } from '../components/ProductCard';
 import { Button, Empty, Header } from '../components/ui';
 import { DEPARTMENTS, FREE_SHIPPING_FROM, PAYMENTS, SHIP_METHODS, type PaymentId, type ShipMethod } from '../data/peru';
 import { useAuth } from '../lib/auth';
-import { endOfDayIn, estimateDelivery, type CustomerLocation } from '../lib/delivery';
+import { endOfDayIn, estimateDelivery, storeOrigin, type CustomerLocation } from '../lib/delivery';
 import { useCartTotals, useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { etaLabel, newOrderId, soles, unitPrice } from '../lib/utils';
@@ -39,7 +39,7 @@ function CheckoutForm({ userName }: { userName: string }) {
   const [payment, setPayment] = useState<PaymentId>('yape');
   const lines = s.cart.filter((l) => l.selected);
   // Fecha de entrega: según dónde están las tiendas del pedido y dónde está el cliente.
-  const markets = lines.map((l) => storeOf(product(l.productId)?.store ?? '')?.market).filter((m): m is NonNullable<typeof m> => !!m);
+  const markets = lines.map((l) => storeOrigin(storeOf(product(l.productId)?.store ?? '')));
   const sameSpot = s.location && s.location.department === department && (!isLima || s.location.district === district);
   const custLoc: CustomerLocation = { department, district: isLima ? district || undefined : undefined, point: sameSpot ? s.location?.point : undefined, source: 'manual' };
   const eta = estimateDelivery(markets.length ? markets : ['gamarra'], custLoc, now);
