@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProductGrid } from '../../components/ProductCard';
-import { Badge, Button, Chip, Empty, Header } from '../../components/ui';
+import { Badge, Button, Chip, Empty, Header, StoreLogo } from '../../components/ui';
 import { BuildingMap } from '../../components/BuildingMap';
 import { getMarket } from '../../data/catalog';
 import { useStore } from '../../lib/store';
@@ -27,7 +27,7 @@ export default function StoreScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={st.hero}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[st.logo, { backgroundColor: store.color }]}><Text style={{ fontSize: 32 }}>{store.logo}</Text></View>
+            <StoreLogo uri={store.logoUri} emoji={store.logo} color={store.color} name={store.name} size={64} style={st.logo} />
             <View style={{ flex: 1 }}>
               <Text style={st.name}>{store.name} {store.verified && <Ionicons name="checkmark-circle" size={16} color={C.blue} />}</Text>
               <Text style={st.meta}>{market.short} · Desde {store.since}</Text>
@@ -91,7 +91,7 @@ function Info({ label, value, highlight }: { label: string; value: string; highl
 
 const st = StyleSheet.create({
   hero: { backgroundColor: C.brand, padding: 16, gap: 14 },
-  logo: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.white },
+  logo: { borderWidth: 3, borderColor: C.white },
   name: { fontSize: 19, fontWeight: '900', color: C.brandInk },
   meta: { fontSize: 12, color: C.brandInk },
   stats: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: R.md, paddingVertical: 10 },

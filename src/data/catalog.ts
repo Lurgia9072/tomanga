@@ -29,6 +29,8 @@ export interface Store {
   madeInPeru: boolean;
   responseMin: number; // minutos promedio de respuesta
   logo: string;
+  /** Logo subido por la tienda (data URI o URL). Si no hay, se usa `logo`. */
+  logoUri?: string;
   color: string;
   since: number;
   ships: string; // horario de despacho

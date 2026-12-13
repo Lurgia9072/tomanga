@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Badge, Chip } from '../../components/ui';
+import { Badge, Chip, StoreLogo } from '../../components/ui';
 import { MARKETS, STORES, type MarketId } from '../../data/catalog';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
@@ -67,7 +67,7 @@ export default function Markets() {
           return (
             <Pressable key={x.id} style={st.store} onPress={() => router.push(`/store/${x.id}`)}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                <View style={[st.logo, { backgroundColor: x.color }]}><Text style={{ fontSize: 26 }}>{x.logo}</Text></View>
+                <StoreLogo uri={x.logoUri} emoji={x.logo} color={x.color} name={x.name} size={52} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <Text style={st.storeName} numberOfLines={1}>{x.name}</Text>
@@ -114,7 +114,6 @@ const st = StyleSheet.create({
   mName: { fontWeight: '900', fontSize: 16, color: C.text },
   mMeta: { fontSize: 12, color: C.sub, marginTop: 2 },
   store: { backgroundColor: C.white, borderRadius: R.lg, padding: 14, gap: 10 },
-  logo: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   storeName: { fontWeight: '900', fontSize: 15, color: C.text, flexShrink: 1 },
   meta: { fontSize: 12, color: C.sub },
   follow: { borderWidth: 1.5, borderColor: C.brandDeep, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 },

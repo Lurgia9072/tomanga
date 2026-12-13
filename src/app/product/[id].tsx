@@ -5,7 +5,7 @@ import { Animated, Modal, Platform, Pressable, ScrollView, type ScrollViewInstan
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductGrid, ProductImage } from '../../components/ProductCard';
 import { SearchBar } from '../../components/SearchBar';
-import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper } from '../../components/ui';
+import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper, StoreLogo } from '../../components/ui';
 import { getMarket } from '../../data/catalog';
 import { FREE_SHIPPING_FROM, SHIP_METHODS } from '../../data/peru';
 import { estimateDelivery, isLimaDept } from '../../lib/delivery';
@@ -241,7 +241,7 @@ export default function ProductScreen() {
         {store && market && (
           <Pressable style={st.block} onPress={() => router.push(`/store/${store.id}`)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={[st.storeLogo, { backgroundColor: store.color }]}><Text style={{ fontSize: 22 }}>{store.logo}</Text></View>
+              <StoreLogo uri={store.logoUri} emoji={store.logo} color={store.color} name={store.name} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '900', color: C.text }}>{store.name} {store.verified && <Ionicons name="checkmark-circle" size={14} color={C.blue} />}</Text>
                 <Text style={st.meta}>⭐ {store.rating} · {compact(store.sales)} ventas · Desde {store.since}</Text>
@@ -426,7 +426,6 @@ const st = StyleSheet.create({
   eta: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 10 },
   etaMain: { fontWeight: '900', color: C.brandInk },
   guar: { fontSize: 11, color: C.sub },
-  storeLogo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   loc: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.bg, borderRadius: R.md, padding: 10, marginTop: 10 },
   review: { borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 10 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.white, paddingHorizontal: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border },

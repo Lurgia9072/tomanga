@@ -5,10 +5,11 @@ import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuildingMap, LEVELS } from '../../components/BuildingMap';
 import { LogoMark } from '../../components/Logo';
-import { Button, Chip, Empty, Header } from '../../components/ui';
-import { SALE_MODES, STORE_COLORS, STORE_LOGOS } from '../../data/business';
+import { Button, Chip, Empty, Header, StoreLogo } from '../../components/ui';
+import { SALE_MODES } from '../../data/business';
 import { CATEGORIES, MARKETS, type MarketId, type SaleType } from '../../data/catalog';
 import { useAuth } from '../../lib/auth';
+import { pickLogo } from '../../lib/logo';
 import { sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R, shadow } from '../../lib/theme';
 
@@ -30,8 +31,12 @@ export default function Onboarding() {
   const [sale, setSale] = useState<SaleType>(sp ? sellerSale(sp) : 'ambos');
   const [maker, setMaker] = useState(sp ? sellerMaker(sp) : false);
   const [storeName, setStoreName] = useState(sp?.storeName ?? '');
-  const [logo, setLogo] = useState(sp?.logo ?? '🏪');
-  const [color, setColor] = useState(sp?.color ?? STORE_COLORS[0]);
+  const [logoUri, setLogoUri] = useState(sp?.logoUri);
+  const [logoError, setLogoError] = useState('');
+  const [phone, setPhone] = useState(sp?.phone ?? sp?.yape ?? '');
+  const [email, setEmail] = useState(sp?.email ?? user?.email ?? '');
+  const [social, setSocial] = useState(sp?.social ?? '');
+  const [legalName, setLegalName] = useState(sp?.legalName ?? '');
   const [categories, setCategories] = useState<string[]>(sp?.categories ?? []);
   const [market, setMarket] = useState<MarketId>((sp?.market as MarketId) ?? 'gamarra');
   const [gallery, setGallery] = useState(sp?.gallery ?? '');
@@ -59,15 +64,22 @@ export default function Onboarding() {
 
   const ok = [
     true,
-    storeName.trim().length > 2 && categories.length > 0,
+    storeName.trim().length > 2 && categories.length > 0 && /^9\d{8}$/.test(phone) && (!email || /^\S+@\S+\.\S+$/.test(email)),
     gallery.trim().length > 2 && stand.trim().length > 0,
     /^(\d{8}|\d{11})$/.test(ruc) && /^9\d{8}$/.test(yape) && terms,
   ];
 
+  const chooseLogo = async (source: 'gallery' | 'camera') => {
+    setLogoError('');
+    const r = await pickLogo(source);
+    if (r.error) setLogoError(r.error);
+    else if (r.uri) setLogoUri(r.uri);
+  };
+
   const save = () => {
     dispatch({
       type: 'seller',
-      seller: { sale, maker, storeName: storeName.trim(), logo, color, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
+      seller: { sale, maker, storeName: storeName.trim(), logoUri, phone, email: email || undefined, social: social.trim() || undefined, legalName: legalName.trim() || undefined, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
     });
     if (editing) router.back();
     else setDone(true);
@@ -79,7 +91,7 @@ export default function Onboarding() {
     if (then) setTimeout(() => router.push(then), 1300);
   };
 
-  if (done) return <Success name={storeName} logo={logo} color={color} onPanel={() => enterSellerMode()} onProduct={() => enterSellerMode('/seller/new-product')} />;
+  if (done) return <Success name={storeName} logoUri={logoUri} onPanel={() => enterSellerMode()} onProduct={() => enterSellerMode('/seller/new-product')} />;
 
   // Portada: lo que gana el comerciante, antes de pedirle datos.
   if (step === -1) {
@@ -159,7 +171,7 @@ export default function Onboarding() {
             <Text style={st.q}>¿Cómo se llama tu tienda?</Text>
             {/* Vista previa en vivo */}
             <View style={[st.preview, shadow]}>
-              <View style={[st.pLogo, { backgroundColor: color }]}><Text style={{ fontSize: 28 }}>{logo}</Text></View>
+              <StoreLogo uri={logoUri} name={storeName || 'Tu tienda'} size={52} />
               <View style={{ flex: 1 }}>
                 <Text style={st.pName} numberOfLines={1}>{storeName.trim() || 'Nombre de tu tienda'}</Text>
                 <Text style={st.pMeta} numberOfLines={1}>⭐ Nueva · {categories.map((c) => CATEGORIES.find((x) => x.id === c)?.name).join(', ') || 'Tus categorías'}</Text>
@@ -168,25 +180,47 @@ export default function Onboarding() {
             </View>
             <View style={st.card}>
               <F label="Nombre de la tienda" value={storeName} onChange={setStoreName} placeholder="Ej. Confecciones Kiara" />
-              <Text style={st.label}>Elige un ícono</Text>
-              <View style={st.wrap}>
-                {STORE_LOGOS.map((e) => (
-                  <Pressable key={e} onPress={() => setLogo(e)} style={[st.logoOpt, logo === e && st.logoOn]}><Text style={{ fontSize: 22 }}>{e}</Text></Pressable>
-                ))}
+              <Text style={st.label}>Logo de tu tienda</Text>
+              <View style={st.logoRow}>
+                <Pressable onPress={() => chooseLogo('gallery')} accessibilityLabel="Subir logo">
+                  <StoreLogo uri={logoUri} name={storeName || 'Tu tienda'} size={72} />
+                  <View style={st.logoCam}><Ionicons name="camera" size={14} color={C.white} /></View>
+                </Pressable>
+                <View style={{ flex: 1, gap: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                    <Pressable style={st.logoBtn} onPress={() => chooseLogo('gallery')}>
+                      <Ionicons name="image-outline" size={16} color={C.brandDeep} />
+                      <Text style={st.logoBtnText}>{logoUri ? 'Cambiar' : 'Subir logo'}</Text>
+                    </Pressable>
+                    {native && (
+                      <Pressable style={st.logoBtn} onPress={() => chooseLogo('camera')}>
+                        <Ionicons name="camera-outline" size={16} color={C.brandDeep} />
+                        <Text style={st.logoBtnText}>Tomar foto</Text>
+                      </Pressable>
+                    )}
+                    {!!logoUri && (
+                      <Pressable style={st.logoBtn} onPress={() => setLogoUri(undefined)} accessibilityLabel="Quitar logo">
+                        <Ionicons name="trash-outline" size={16} color={C.sub} />
+                      </Pressable>
+                    )}
+                  </View>
+                  <Text style={st.hint}>{logoError || 'Opcional. Imagen cuadrada (JPG o PNG). Si no tienes logo, usamos las iniciales de tu tienda.'}</Text>
+                </View>
               </View>
-              <Text style={st.label}>Color de fondo</Text>
-              <View style={st.wrap}>
-                {STORE_COLORS.map((c) => (
-                  <Pressable key={c} onPress={() => setColor(c)} style={[st.color, { backgroundColor: c }, color === c && { borderColor: C.brandDeep }]} accessibilityLabel={`Color ${c}`} />
-                ))}
-              </View>
-              <Text style={st.label}>¿Qué vendes? (elige 1 o más)</Text>
+              <Text style={st.label}>Categoría de tu negocio (elige 1 o más)</Text>
               <View style={st.wrap}>
                 {CATEGORIES.map((c) => {
                   const on = categories.includes(c.id);
                   return <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={on} onPress={() => setCategories(on ? categories.filter((x) => x !== c.id) : [...categories, c.id])} />;
                 })}
               </View>
+            </View>
+            <Text style={[st.q, { fontSize: 18, marginTop: 4 }]}>Datos de contacto del negocio</Text>
+            <View style={st.card}>
+              <F label="WhatsApp o celular del negocio" value={phone} onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 9))} placeholder="9XX XXX XXX" numeric />
+              <F label="Correo del negocio (opcional)" value={email} onChange={(v) => setEmail(v.trim())} placeholder="ventas@mitienda.pe" email />
+              <F label="Instagram, Facebook, TikTok o web (opcional)" value={social} onChange={setSocial} placeholder="@mitienda" raw />
+              <Text style={st.hint}>Te avisamos aquí de cada venta y el motorizado te llama al recoger. No se muestra a los clientes.</Text>
             </View>
           </>
         )}
@@ -216,6 +250,7 @@ export default function Onboarding() {
           <>
             <Text style={st.q}>¿Cómo te pagamos?</Text>
             <View style={st.card}>
+              <F label="Razón social o nombre del titular (opcional)" value={legalName} onChange={setLegalName} placeholder="Ej. Inversiones Kiara S.A.C." />
               <F label="RUC (RUS / RER) o DNI" value={ruc} onChange={(v) => setRuc(v.replace(/\D/g, '').slice(0, 11))} placeholder="11 dígitos, o DNI de 8" numeric />
               <F label="Celular con Yape o Plin" value={yape} onChange={(v) => setYape(v.replace(/\D/g, '').slice(0, 9))} placeholder="9XX XXX XXX" numeric />
               <View style={st.note}>
@@ -247,7 +282,7 @@ export default function Onboarding() {
 }
 
 /** Pantalla final: tienda abierta, con animación de celebración. */
-function Success({ name, logo, color, onPanel, onProduct }: { name: string; logo: string; color: string; onPanel: () => void; onProduct: () => void }) {
+function Success({ name, logoUri, onPanel, onProduct }: { name: string; logoUri?: string; onPanel: () => void; onProduct: () => void }) {
   const pop = useState(() => new Animated.Value(0))[0];
   const ring = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
@@ -258,7 +293,7 @@ function Success({ name, logo, color, onPanel, onProduct }: { name: string; logo
     <View style={st.success}>
       <View style={{ alignItems: 'center', justifyContent: 'center', width: 140, height: 140 }}>
         <Animated.View style={[st.successRing, { opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.8] }) }] }]} />
-        <Animated.View style={[st.successLogo, { backgroundColor: color, transform: [{ scale: pop }] }]}><Text style={{ fontSize: 56 }}>{logo}</Text></Animated.View>
+        <Animated.View style={[st.successLogo, { transform: [{ scale: pop }] }]}><StoreLogo uri={logoUri} name={name} size={104} /></Animated.View>
       </View>
       <Text style={st.successKicker}>¡TIENDA ABIERTA! 🎉</Text>
       <Text style={st.successTitle}>{name}</Text>
@@ -269,11 +304,11 @@ function Success({ name, logo, color, onPanel, onProduct }: { name: string; logo
   );
 }
 
-function F({ label, value, onChange, placeholder, numeric }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; numeric?: boolean }) {
+function F({ label, value, onChange, placeholder, numeric, email, raw }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; numeric?: boolean; email?: boolean; raw?: boolean }) {
   return (
     <View>
       <Text style={st.label}>{label}</Text>
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={C.mute} keyboardType={numeric ? 'number-pad' : 'default'} style={st.input} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={C.mute} keyboardType={numeric ? 'number-pad' : email ? 'email-address' : 'default'} autoCapitalize={email || raw ? 'none' : 'sentences'} style={st.input} />
     </View>
   );
 }
@@ -301,15 +336,16 @@ const st = StyleSheet.create({
   makerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.lg, padding: 14, borderWidth: 1, borderColor: C.border },
   card: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.lg, padding: 12 },
-  pLogo: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   pName: { fontWeight: '900', fontSize: 16, color: C.text },
   pMeta: { fontSize: 12, color: C.sub, marginTop: 2 },
   pFollow: { fontWeight: '800', color: C.brandDeep, fontSize: 12, borderWidth: 1.5, borderColor: C.brandDeep, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
   label: { fontSize: 13, fontWeight: '700', color: C.text, marginTop: 12, marginBottom: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  logoOpt: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg, borderWidth: 2, borderColor: 'transparent' },
-  logoOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
-  color: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: C.white },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  logoCam: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: C.brandDeep, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.white },
+  logoBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 8 },
+  logoBtnText: { fontSize: 13, fontWeight: '800', color: C.brandDeep },
+  hint: { fontSize: 12, color: C.sub, lineHeight: 17 },
   input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 46, fontSize: 15, color: C.text },
   note: { flexDirection: 'row', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 10, marginTop: 14 },
   terms: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 14 },

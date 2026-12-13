@@ -26,5 +26,3 @@ export const SALE_MODE: Record<SaleType, (typeof SALE_MODES)[number]> = Object.f
   SALE_MODES.map((m) => [m.id, m]),
 ) as Record<SaleType, (typeof SALE_MODES)[number]>;
 
-export const STORE_LOGOS = ['🏪', '👕', '👗', '👖', '🧶', '👟', '🧸', '🎒', '💍', '📱', '🌹', '🦙'];
-export const STORE_COLORS = ['#E8F5E9', '#FCE4EC', '#E3F2FD', '#FFF3E0', '#EDE7F6', '#FFFDE7', '#E0F7FA', '#EFEBE9'];

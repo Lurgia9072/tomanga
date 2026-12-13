@@ -55,8 +55,18 @@ export interface SellerProfile {
   maker?: boolean;
   /** @deprecated perfiles antiguos: se convierte con sellerSale / sellerMaker. */
   type?: BusinessType;
-  logo: string;
-  color: string;
+  /** Logo subido (data URI JPEG de 256 px). */
+  logoUri?: string;
+  /** @deprecated ícono y color de versiones anteriores. */
+  logo?: string;
+  color?: string;
+  /** WhatsApp o celular de contacto del negocio (9 dígitos). */
+  phone?: string;
+  email?: string;
+  /** Instagram, Facebook, TikTok o web (opcional). */
+  social?: string;
+  /** Razón social o nombre del titular (opcional). */
+  legalName?: string;
   categories: string[];
   reference: string;
   createdAt: number;
@@ -308,7 +318,7 @@ function sellerStore(sp: SellerProfile, followers: number): Store {
     id: MY_STORE_ID, name: sp.storeName, market: sp.market as MarketId, gallery: sp.gallery, level: sp.level,
     stand: sp.stand, reference: sp.reference || 'Pregunta por la tienda en la entrada de la galería',
     rating: 5, followers, sales: 0, verified: false, wholesale: sellerSale(sp) !== 'menor',
-    madeInPeru: sellerMaker(sp), responseMin: 10, logo: sp.logo, color: sp.color,
+    madeInPeru: sellerMaker(sp), responseMin: 10, logo: sp.logo || '🏪', logoUri: sp.logoUri, color: sp.color || '#E5F0C8',
     since: new Date(sp.createdAt).getFullYear(), ships: 'Despacha el mismo día',
   };
 }

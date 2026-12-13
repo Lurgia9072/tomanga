@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { saleType, soles } from '../lib/utils';
-import { type IconName } from './ui';
+import { StoreLogo, type IconName } from './ui';
 
 // Ventas de ejemplo de los últimos 7 días (en producción vienen del backend).
 const WEEK = [
@@ -60,7 +60,7 @@ export function SellerDashboard() {
     <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
       <View style={[st.head, { paddingTop: insets.top + 12 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={[st.logoBox, { backgroundColor: seller.color || C.brand }]}><Text style={{ fontSize: 24 }}>{seller.logo || '🏪'}</Text></View>
+          <StoreLogo uri={seller.logoUri} emoji={seller.logoUri ? undefined : seller.logo} color={seller.color} name={seller.storeName} size={46} style={st.logoBox} />
           <View style={{ flex: 1 }}>
             <Text style={st.name}>{seller.storeName}</Text>
             <Text style={st.loc} numberOfLines={1}>📍 {seller.gallery} · {seller.level} · Stand {seller.stand}</Text>
@@ -130,7 +130,7 @@ export function SellerDashboard() {
 }
 
 const st = StyleSheet.create({
-  logoBox: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.brand },
+  logoBox: { borderWidth: 2, borderColor: C.brand },
   head: { backgroundColor: C.brandInk, paddingHorizontal: 16, paddingBottom: 16, gap: 14 },
   name: { fontSize: 19, fontWeight: '900', color: C.white },
   loc: { fontSize: 12, color: '#C9D6B5' },

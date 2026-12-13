@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BuildingMap } from '../../components/BuildingMap';
 import { SellerHeader } from '../../components/SellerHeader';
-import { Badge, type IconName } from '../../components/ui';
+import { Badge, StoreLogo, type IconName } from '../../components/ui';
 import { SALE_MODE } from '../../data/business';
 import { MARKETS } from '../../data/catalog';
 import { useAuth } from '../../lib/auth';
@@ -21,6 +21,9 @@ export default function Negocio() {
 
   const rows: { icon: IconName; label: string; detail?: string; onPress?: () => void }[] = [
     { icon: 'create-outline', label: 'Editar datos del negocio', onPress: () => router.push('/seller/onboarding') },
+    { icon: 'logo-whatsapp', label: 'Contacto', detail: sp.phone ? `${sp.phone.slice(0, 3)} ${sp.phone.slice(3, 6)} ${sp.phone.slice(6)}` : 'Agregar', onPress: () => router.push('/seller/onboarding') },
+    ...(sp.email ? [{ icon: 'mail-outline' as IconName, label: 'Correo', detail: sp.email }] : []),
+    ...(sp.social ? [{ icon: 'at-outline' as IconName, label: 'Redes', detail: sp.social }] : []),
     { icon: 'wallet-outline', label: 'Cobros', detail: `Yape ${sp.yape.slice(0, 3)}••• •••` },
     { icon: 'document-text-outline', label: sp.ruc.length === 11 ? 'RUC' : 'DNI', detail: `${sp.ruc.slice(0, 4)}••••` },
     { icon: 'pricetags-outline', label: 'Comisión', detail: `0% hasta el ${shortDate(freeUntil)}` },
@@ -35,7 +38,7 @@ export default function Negocio() {
         {/* Tarjeta de la tienda, como la ve el cliente */}
         <View style={st.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[st.logo, { backgroundColor: sp.color }]}><Text style={{ fontSize: 30 }}>{sp.logo}</Text></View>
+            <StoreLogo uri={sp.logoUri} emoji={sp.logoUri ? undefined : sp.logo} color={sp.color} name={sp.storeName} size={60} />
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={st.name}>{sp.storeName}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -94,7 +97,6 @@ export default function Negocio() {
 
 const st = StyleSheet.create({
   card: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
-  logo: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 18, fontWeight: '900', color: C.text },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.brandSoft, borderRadius: R.md, padding: 12, marginTop: 12 },
   previewText: { flex: 1, fontWeight: '800', color: C.brandDeep },

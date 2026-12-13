@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, R } from '../lib/theme';
 
@@ -53,6 +53,32 @@ export function Stepper({ value, onChange, min = 1 }: { value: number; onChange:
       <Pressable hitSlop={8} onPress={() => onChange(value + 1)} style={s.stepBtn}>
         <Ionicons name="add" size={16} color={C.text} />
       </Pressable>
+    </View>
+  );
+}
+
+/** Iniciales de la tienda para cuando aún no sube su logo. */
+export function initials(name: string) {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? '') + (w[1]?.[0] ?? '')).toUpperCase() || 'T';
+}
+
+/**
+ * Logo de una tienda: la imagen subida; si no hay, el ícono antiguo o las iniciales.
+ */
+export function StoreLogo({ uri, emoji, name, size = 48, color, style }: { uri?: string; emoji?: string; name: string; size?: number; color?: string; style?: StyleProp<ViewStyle> }) {
+  const box = { width: size, height: size, borderRadius: size / 2, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
+  if (uri) {
+    return (
+      <View style={[box, { backgroundColor: C.white }, style]}>
+        <Image source={{ uri }} style={{ width: size, height: size }} accessibilityLabel={`Logo de ${name}`} />
+      </View>
+    );
+  }
+  if (emoji) return <View style={[box, { backgroundColor: color || C.brandSoft2 }, style]}><Text style={{ fontSize: size * 0.55 }}>{emoji}</Text></View>;
+  return (
+    <View style={[box, { backgroundColor: C.brandDeep }, style]}>
+      <Text style={{ fontSize: size * 0.38, fontWeight: '900', color: C.white }}>{initials(name)}</Text>
     </View>
   );
 }
