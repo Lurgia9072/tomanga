@@ -10,7 +10,7 @@ import { addDays, etaLabel, shortDate, soles, nowMs } from '../../lib/utils';
 
 const STEPS: { id: OrderStatus; label: string; text: string; icon: IconName }[] = [
   { id: 'pagado', label: 'Pago confirmado', text: 'La tienda recibió tu pedido', icon: 'wallet' },
-  { id: 'preparando', label: 'Preparando en Gamarra', text: 'La tienda empaqueta tu pedido', icon: 'cube' },
+  { id: 'preparando', label: 'Preparando en la tienda', text: 'La tienda empaqueta tu pedido', icon: 'cube' },
   { id: 'en_camino', label: 'En camino', text: 'El motorizado / la agencia ya lo tiene', icon: 'bicycle' },
   { id: 'entregado', label: 'Entregado', text: '¡Disfrútalo! Califica a la tienda', icon: 'checkmark-done' },
 ];

@@ -127,7 +127,7 @@ export default function Account() {
         </Pressable>
       )}
       <Text style={{ textAlign: 'center', color: C.mute, fontSize: 11, marginTop: 4 }}>
-        Tomanga v1.1 · Hecho para emprendedores peruanos 🇵🇪{user?.demo ? ' · Modo demo' : ''}
+        Tomanga v1.1 · Hecho para emprendedores peruanos{user?.demo ? ' · Modo demo' : ''}
       </Text>
     </ScrollView>
   );

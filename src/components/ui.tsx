@@ -57,9 +57,24 @@ export function Stepper({ value, onChange, min = 1 }: { value: number; onChange:
   );
 }
 
-export function Badge({ text, color = C.deal, fg = C.white }: { text: string; color?: string; fg?: string }) {
+/**
+ * Bandera del Perú dibujada con vistas: el emoji de bandera se ve como "PE" en Windows.
+ */
+export function PeFlag({ h = 10 }: { h?: number }) {
+  const w = Math.round(h * 1.5);
   return (
-    <View style={[s.badge, { backgroundColor: color }]}>
+    <View style={{ flexDirection: 'row', width: w, height: h, borderRadius: 2, overflow: 'hidden', borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.12)' }} accessibilityLabel="Perú">
+      <View style={{ flex: 1, backgroundColor: '#D91023' }} />
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
+      <View style={{ flex: 1, backgroundColor: '#D91023' }} />
+    </View>
+  );
+}
+
+export function Badge({ text, color = C.deal, fg = C.white, flag }: { text: string; color?: string; fg?: string; flag?: boolean }) {
+  return (
+    <View style={[s.badge, { backgroundColor: color }, flag && { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+      {flag && <PeFlag h={8} />}
       <Text style={[s.badgeText, { color: fg }]}>{text}</Text>
     </View>
   );

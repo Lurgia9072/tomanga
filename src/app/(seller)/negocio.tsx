@@ -4,10 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BuildingMap } from '../../components/BuildingMap';
 import { SellerHeader } from '../../components/SellerHeader';
 import { Badge, type IconName } from '../../components/ui';
-import { BUSINESS_NAME } from '../../data/business';
+import { SALE_MODE } from '../../data/business';
 import { MARKETS } from '../../data/catalog';
 import { useAuth } from '../../lib/auth';
-import { MY_STORE_ID, useStore } from '../../lib/store';
+import { MY_STORE_ID, sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { addDays, shortDate } from '../../lib/utils';
 
@@ -39,7 +39,8 @@ export default function Negocio() {
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={st.name}>{sp.storeName}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                <Badge text={BUSINESS_NAME[sp.type].toUpperCase()} color={C.brandSoft2} fg={C.brandDeep} />
+                <Badge text={SALE_MODE[sellerSale(sp)].badge} color={C.brandSoft2} fg={C.brandDeep} />
+                {sellerMaker(sp) && <Badge text="FABRICANTE" flag color="#FFF1E6" fg={C.deal} />}
                 <Badge text="VERIFICACIÓN EN PROCESO" color="#FFF4D6" fg="#8A6100" />
               </View>
             </View>

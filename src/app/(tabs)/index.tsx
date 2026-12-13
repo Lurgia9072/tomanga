@@ -92,9 +92,9 @@ export default function Home() {
         {/* 1. Banner principal */}
         <LinearGradient colors={[C.brand, '#DCEBB0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.hero}>
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={st.heroKicker}>DIRECTO DE GAMARRA A TU CASA</Text>
+            <Text style={st.heroKicker}>DIRECTO DE LAS TIENDAS A TU CASA</Text>
             <Text style={st.heroTitle}>Precio de fábrica,{'\n'}sin esperar 20 días</Text>
-            <Text style={st.heroSub}>Compra a los mismos comerciantes de Gamarra y Mesa Redonda, sin subir 7 pisos.</Text>
+            <Text style={st.heroSub}>Compra directo a comerciantes, talleres e importadores de todo el Perú, sin salir de casa.</Text>
             <Pressable style={st.heroBtn} onPress={() => setFeed('top')}>
               <Text style={st.heroBtnText}>Ver ofertas</Text>
               <Ionicons name="arrow-forward" size={14} color={C.white} />

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { type Product } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
+import { PeFlag } from './ui';
 import { compact, discount, saleType, soles, wholesaleTiers } from '../lib/utils';
 
 export function ProductImage({ p, size, radius = 0 }: { p: Product; size: number; radius?: number }) {
@@ -33,7 +34,7 @@ export function ProductCard({ p, width }: { p: Product; width: number }) {
         {p.tags.includes('flash') && (
           <View style={st.flash}><Ionicons name="flash" size={11} color={C.white} /><Text style={st.flashText}>Relámpago</Text></View>
         )}
-        {p.tags.includes('peru') && <View style={st.peru}><Text style={st.peruText}>🇵🇪 Hecho en Perú</Text></View>}
+        {p.tags.includes('peru') && <View style={st.peru}><PeFlag h={8} /><Text style={st.peruText}>Hecho en Perú</Text></View>}
         <Pressable hitSlop={8} onPress={() => dispatch({ type: 'fav', productId: p.id })} style={st.fav} accessibilityLabel="Favorito">
           <Ionicons name={fav ? 'heart' : 'heart-outline'} size={17} color={fav ? C.price : C.text} />
         </Pressable>
@@ -91,7 +92,7 @@ const st = StyleSheet.create({
   card: { backgroundColor: C.white, borderRadius: R.md, overflow: 'hidden' },
   flash: { position: 'absolute', left: 0, top: 8, backgroundColor: C.deal, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 2, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   flashText: { color: C.white, fontSize: 10, fontWeight: '800' },
-  peru: { position: 'absolute', left: 6, bottom: 6, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  peru: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
   peruText: { fontSize: 10, fontWeight: '700', color: C.text },
   fav: { position: 'absolute', right: 6, top: 6, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 13, color: C.text, lineHeight: 17 },

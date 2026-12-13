@@ -33,7 +33,7 @@ export default function StoreScreen() {
               <Text style={st.meta}>{market.short} · Desde {store.since}</Text>
               <View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
                 {store.wholesale && <Badge text="MAYORISTA" color={C.white} fg={C.brandDeep} />}
-                {store.madeInPeru && <Badge text="FABRICANTE 🇵🇪" color={C.white} fg={C.deal} />}
+                {store.madeInPeru && <Badge text="FABRICANTE" flag color={C.white} fg={C.deal} />}
               </View>
             </View>
           </View>

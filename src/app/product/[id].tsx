@@ -139,7 +139,7 @@ export default function ProductScreen() {
             <Text style={st.meta}>{p.rating} ({compact(p.reviews)}) · {compact(p.sold)} vendidos</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            {p.tags.includes('peru') && <Badge text="🇵🇪 HECHO EN PERÚ" color="#FFF1E6" fg={C.deal} />}
+            {p.tags.includes('peru') && <Badge text="HECHO EN PERÚ" flag color="#FFF1E6" fg={C.deal} />}
             {p.tags.includes('top') && <Badge text="MÁS VENDIDO" color={C.gold} fg={C.text} />}
             {p.tags.includes('express') && <Badge text="⚡ LLEGA HOY EN LIMA" color={C.brandSoft2} fg={C.brandDeep} />}
           </View>

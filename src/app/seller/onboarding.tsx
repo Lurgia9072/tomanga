@@ -6,14 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuildingMap, LEVELS } from '../../components/BuildingMap';
 import { LogoMark } from '../../components/Logo';
 import { Button, Chip, Empty, Header } from '../../components/ui';
-import { BUSINESS_TYPES, STORE_COLORS, STORE_LOGOS } from '../../data/business';
-import { CATEGORIES, MARKETS, type MarketId } from '../../data/catalog';
+import { SALE_MODES, STORE_COLORS, STORE_LOGOS } from '../../data/business';
+import { CATEGORIES, MARKETS, type MarketId, type SaleType } from '../../data/catalog';
 import { useAuth } from '../../lib/auth';
-import { useStore, type BusinessType } from '../../lib/store';
+import { sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R, shadow } from '../../lib/theme';
 
 const native = Platform.OS !== 'web';
-const STEPS = ['Tipo', 'Tienda', 'Ubicación', 'Cobros'];
+const STEPS = ['Cómo vendes', 'Tienda', 'Ubicación', 'Cobros'];
 
 /**
  * Registro del negocio en 4 pasos cortos, pensado para hacerse desde el stand con el celular.
@@ -27,7 +27,8 @@ export default function Onboarding() {
   const sp = s.seller;
 
   const [step, setStep] = useState(editing ? 1 : -1); // -1 = portada
-  const [type, setType] = useState<BusinessType>(sp?.type ?? 'emprendedor');
+  const [sale, setSale] = useState<SaleType>(sp ? sellerSale(sp) : 'ambos');
+  const [maker, setMaker] = useState(sp ? sellerMaker(sp) : false);
   const [storeName, setStoreName] = useState(sp?.storeName ?? '');
   const [logo, setLogo] = useState(sp?.logo ?? '🏪');
   const [color, setColor] = useState(sp?.color ?? STORE_COLORS[0]);
@@ -66,7 +67,7 @@ export default function Onboarding() {
   const save = () => {
     dispatch({
       type: 'seller',
-      seller: { type, storeName: storeName.trim(), logo, color, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
+      seller: { sale, maker, storeName: storeName.trim(), logo, color, categories, market, gallery: gallery.trim(), level, stand: stand.trim(), reference: reference.trim(), ruc, yape, createdAt: sp?.createdAt ?? Date.now() },
     });
     if (editing) router.back();
     else setDone(true);
@@ -88,13 +89,13 @@ export default function Onboarding() {
         <ScrollView contentContainerStyle={{ padding: 22, paddingTop: 0, gap: 16, paddingBottom: insets.bottom + 24 }}>
           <LogoMark size={64} />
           <Text style={st.coverKicker}>MODO EMPRENDEDOR</Text>
-          <Text style={st.coverTitle}>Lleva tu stand de Gamarra a todo el Perú</Text>
-          <Text style={st.coverSub}>Hola {user.name.split(' ')[0]}, abre tu tienda gratis en 3 minutos. Usarás la misma cuenta para comprar y vender.</Text>
+          <Text style={st.coverTitle}>Lleva tu tienda a todo el Perú</Text>
+          <Text style={st.coverSub}>Hola {user.name.split(' ')[0]}, abre tu tienda gratis en 3 minutos. Para tiendas de Gamarra, Mesa Redonda, Capón, El Hueco, Polvos Azules, galerías de provincia o tu propio taller. Usarás la misma cuenta para comprar y vender.</Text>
           {[
             ['🎁', '0% de comisión', 'los primeros 3 meses'],
             ['💸', 'Cobra por Yape en 48 h', 'después de cada entrega'],
-            ['🛵', 'Recogemos en tu stand', 'tú solo empaquetas'],
-            ['🇵🇪', 'Clientes de Lima y provincias', 'sin que suban 7 pisos'],
+            ['🛵', 'Recogemos en tu tienda', 'tú solo empaquetas'],
+            ['🗺️', 'Clientes de Lima y provincias', 'te encuentran por cercanía'],
           ].map(([e, a, b]) => (
             <View key={a} style={st.benefit}>
               <Text style={{ fontSize: 26 }}>{e}</Text>
@@ -102,7 +103,7 @@ export default function Onboarding() {
             </View>
           ))}
           <Button title="Abrir mi tienda gratis" variant="brand" style={{ marginTop: 8 }} onPress={() => setStep(0)} />
-          <Text style={{ color: '#9DB08A', fontSize: 12, textAlign: 'center' }}>Necesitarás: nombre de tu tienda, ubicación del stand, DNI o RUC y tu número de Yape.</Text>
+          <Text style={{ color: '#9DB08A', fontSize: 12, textAlign: 'center' }}>Necesitarás: nombre de tu tienda, dirección de tu tienda o stand, DNI o RUC y tu número de Yape.</Text>
         </ScrollView>
       </View>
     );
@@ -124,20 +125,32 @@ export default function Onboarding() {
       <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
         {step === 0 && (
           <>
-            <Text style={st.q}>¿Qué tipo de negocio tienes?</Text>
-            {BUSINESS_TYPES.map((b) => {
-              const on = b.id === type;
+            <Text style={st.q}>¿Cómo vendes?</Text>
+            <Text style={st.qSub}>No importa si eres importador, taller o emprendedor: solo dinos cómo le vendes a tu cliente. Luego puedes cambiarlo en cada producto.</Text>
+            {SALE_MODES.map((m) => {
+              const on = m.id === sale;
               return (
-                <Pressable key={b.id} style={[st.typeCard, on && st.typeOn]} onPress={() => setType(b.id)}>
-                  <Text style={{ fontSize: 30 }}>{b.emoji}</Text>
+                <Pressable key={m.id} style={[st.typeCard, on && st.typeOn]} onPress={() => setSale(m.id)} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                  <Text style={{ fontSize: 30 }}>{m.emoji}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={st.typeName}>{b.name}</Text>
-                    <Text style={st.typeText}>{b.text}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text style={st.typeName}>{m.name}</Text>
+                      {m.recommended && <Text style={st.reco}>MÁS ELEGIDO</Text>}
+                    </View>
+                    <Text style={st.typeText}>{m.text}</Text>
+                    {on && <Text style={st.example}>{m.example}</Text>}
                   </View>
                   <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.brandDeep : C.mute} />
                 </Pressable>
               );
             })}
+            <Pressable style={st.makerRow} onPress={() => setMaker(!maker)} accessibilityRole="checkbox" accessibilityState={{ checked: maker }}>
+              <Ionicons name={maker ? 'checkbox' : 'square-outline'} size={22} color={maker ? C.brandDeep : C.mute} />
+              <View style={{ flex: 1 }}>
+                <Text style={st.typeName}>Fabrico mis productos en Perú</Text>
+                <Text style={st.typeText}>Opcional. Tu tienda mostrará el sello “Hecho en Perú”.</Text>
+              </View>
+            </Pressable>
           </>
         )}
 
@@ -282,6 +295,10 @@ const st = StyleSheet.create({
   typeOn: { borderColor: C.brandDeep, backgroundColor: C.brandSoft },
   typeName: { fontWeight: '900', fontSize: 15.5, color: C.text },
   typeText: { fontSize: 12.5, color: C.sub, marginTop: 2, lineHeight: 17 },
+  qSub: { fontSize: 13.5, color: C.sub, marginTop: -6, lineHeight: 19 },
+  reco: { fontSize: 10, fontWeight: '900', color: C.brandDeep, backgroundColor: C.brandSoft2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  example: { fontSize: 12, fontWeight: '800', color: C.brandDeep, marginTop: 6 },
+  makerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.lg, padding: 14, borderWidth: 1, borderColor: C.border },
   card: { backgroundColor: C.white, borderRadius: R.lg, padding: 14 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.lg, padding: 12 },
   pLogo: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },

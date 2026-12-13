@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { ProductCard } from '../../components/ProductCard';
 import { Button, Chip, Header } from '../../components/ui';
 import { CATEGORIES, type Product, type SaleType, type Tag } from '../../data/catalog';
-import { useStore } from '../../lib/store';
+import { sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { soles } from '../../lib/utils';
 
@@ -20,13 +20,13 @@ const SALE_OPTIONS: { id: SaleType; icon: string; title: string; text: string }[
 
 /** Publicar un producto en menos de 1 minuto. En producción: cámara + fondo blanco automático. */
 export default function NewProduct() {
-  const { dispatch } = useStore();
+  const { s: app, dispatch } = useStore();
   const [emoji, setEmoji] = useState('👕');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('mujer');
   const [price, setPrice] = useState('');
   const [oldPrice, setOldPrice] = useState('');
-  const [sale, setSale] = useState<SaleType>('ambos');
+  const [sale, setSale] = useState<SaleType>(app.seller ? sellerSale(app.seller) : 'ambos');
   const [wMin, setWMin] = useState('6');
   const [wPrice, setWPrice] = useState('');
   const [vMin, setVMin] = useState('');
@@ -35,7 +35,7 @@ export default function NewProduct() {
   const [colors, setColors] = useState('');
   const [stock, setStock] = useState('50');
   const [express, setExpress] = useState(true);
-  const [madeInPeru, setMadeInPeru] = useState(true);
+  const [madeInPeru, setMadeInPeru] = useState(app.seller ? sellerMaker(app.seller) : false);
 
   const retail = sale === 'mayor' ? 0 : parseFloat(price) || 0;
   const wp = parseFloat(wPrice) || 0;
@@ -175,7 +175,7 @@ export default function NewProduct() {
             <Switch value={express} onValueChange={setExpress} trackColor={{ true: C.brandDark, false: C.border }} thumbColor={C.white} />
           </View>
           <View style={st.switchRow}>
-            <Text style={{ flex: 1, fontWeight: '700', color: C.text }}>🇵🇪 Fabricado en Perú</Text>
+            <Text style={{ flex: 1, fontWeight: '700', color: C.text }}>Fabricado en Perú</Text>
             <Switch value={madeInPeru} onValueChange={setMadeInPeru} trackColor={{ true: C.brandDark, false: C.border }} thumbColor={C.white} />
           </View>
         </View>

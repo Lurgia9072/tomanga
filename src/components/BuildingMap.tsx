@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { C } from '../lib/theme';
 
-/** Niveles típicos de una galería de Gamarra o Mesa Redonda, de arriba hacia abajo. */
+/** Niveles típicos de una galería comercial (Gamarra, Mesa Redonda, etc.), de arriba hacia abajo. */
 export const LEVELS = ['Piso 7', 'Piso 6', 'Piso 5', 'Piso 4', 'Piso 3', 'Piso 2', 'Piso 1', 'Sótano 1', 'Sótano 2'];
 
 /** Mini mapa del edificio: resalta el piso o sótano de la tienda. La línea gruesa es el nivel de la calle. */

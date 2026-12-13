@@ -76,7 +76,7 @@ export default function Markets() {
                   <Text style={st.meta}>⭐ {x.rating} · {compact(x.sales)} ventas · {compact(x.followers)} seguidores</Text>
                   <View style={{ flexDirection: 'row', gap: 5, marginTop: 2 }}>
                     {x.wholesale && <Badge text="MAYORISTA" color={C.brandSoft2} fg={C.brandDeep} />}
-                    {x.madeInPeru && <Badge text="FABRICANTE 🇵🇪" color="#FFF1E6" fg={C.deal} />}
+                    {x.madeInPeru && <Badge text="FABRICANTE" flag color="#FFF1E6" fg={C.deal} />}
                   </View>
                 </View>
                 <Pressable

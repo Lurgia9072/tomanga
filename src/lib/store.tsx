@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { getStore, PRODUCTS, type MarketId, type Product, type Store } from '../data/catalog';
+import { getStore, PRODUCTS, type MarketId, type Product, type SaleType, type Store } from '../data/catalog';
 import type { PaymentId, ShipMethod } from '../data/peru';
 import type { CustomerLocation } from './delivery';
 import { livePrice } from './pricing';
@@ -45,10 +45,16 @@ export interface Address {
   line: string;
 }
 
+/** Tipo de negocio de versiones anteriores; hoy solo se usa para migrar perfiles guardados. */
 export type BusinessType = 'emprendedor' | 'mayorista' | 'fabricante' | 'importador';
 
 export interface SellerProfile {
-  type: BusinessType;
+  /** Cómo vende la tienda: por menor y mayor, solo mayor o solo menor. */
+  sale?: SaleType;
+  /** Fabrica sus propios productos en el Perú (taller, confección). */
+  maker?: boolean;
+  /** @deprecated perfiles antiguos: se convierte con sellerSale / sellerMaker. */
+  type?: BusinessType;
   logo: string;
   color: string;
   categories: string[];
@@ -288,12 +294,21 @@ interface Ctx {
 
 export const MY_STORE_ID = 'mine';
 
+export function sellerSale(sp: SellerProfile): SaleType {
+  if (sp.sale) return sp.sale;
+  return sp.type === 'emprendedor' ? 'menor' : 'ambos';
+}
+
+export function sellerMaker(sp: SellerProfile): boolean {
+  return sp.maker ?? sp.type === 'fabricante';
+}
+
 function sellerStore(sp: SellerProfile, followers: number): Store {
   return {
     id: MY_STORE_ID, name: sp.storeName, market: sp.market as MarketId, gallery: sp.gallery, level: sp.level,
     stand: sp.stand, reference: sp.reference || 'Pregunta por la tienda en la entrada de la galería',
-    rating: 5, followers, sales: 0, verified: false, wholesale: sp.type !== 'emprendedor',
-    madeInPeru: sp.type === 'fabricante', responseMin: 10, logo: sp.logo, color: sp.color,
+    rating: 5, followers, sales: 0, verified: false, wholesale: sellerSale(sp) !== 'menor',
+    madeInPeru: sellerMaker(sp), responseMin: 10, logo: sp.logo, color: sp.color,
     since: new Date(sp.createdAt).getFullYear(), ships: 'Despacha el mismo día',
   };
 }

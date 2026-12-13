@@ -102,7 +102,7 @@ export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () =
           }]}>{ch}</Animated.Text>
         ))}
       </View>
-      <Animated.Text style={[st.tagline, { opacity: tagline }]}>Lo mejor de Gamarra, en tu casa</Animated.Text>
+      <Animated.Text style={[st.tagline, { opacity: tagline }]}>Lo mejor de los emporios del Perú, en tu casa</Animated.Text>
 
       <View style={st.footer}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -112,7 +112,7 @@ export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () =
             }]} />
           ))}
         </View>
-        <Text style={st.footerText}>Hecho en Perú 🇵🇪</Text>
+        <Text style={st.footerText}>Hecho en Perú</Text>
       </View>
     </Animated.View>
   );

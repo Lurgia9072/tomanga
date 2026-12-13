@@ -194,7 +194,7 @@ export default function Search() {
             {photo && scanning ? null : results.length ? (
               <ProductGrid products={results} />
             ) : (
-              <Empty icon="search-outline" title="No encontramos eso" text="Prueba con otra palabra o quita algún filtro. Cada semana se suman nuevas tiendas de Gamarra." />
+              <Empty icon="search-outline" title="No encontramos eso" text="Prueba con otra palabra o quita algún filtro. Cada semana se suman nuevas tiendas de todo el Perú." />
             )}
           </ScrollView>
         </>

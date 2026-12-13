@@ -37,7 +37,7 @@ export default function Cart() {
 
       {s.cart.length === 0 ? (
         <ScrollView>
-          <Empty icon="cart-outline" title="Tu carrito está vacío" text="Agrega productos de Gamarra, Mesa Redonda y más. Llegan en 24 h en Lima." action="Empezar a comprar" onAction={() => router.push('/')} />
+          <Empty icon="cart-outline" title="Tu carrito está vacío" text="Agrega productos de tiendas de todo el Perú. Llegan en 24 h en Lima." action="Empezar a comprar" onAction={() => router.push('/')} />
           <SectionTitle title="Te puede gustar" />
           <ProductGrid products={allProducts.slice(0, 6)} />
         </ScrollView>
