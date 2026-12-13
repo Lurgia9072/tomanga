@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Chip, StoreLogo } from '../../components/ui';
-import { MARKETS, STORES, type MarketId } from '../../data/catalog';
+import { MARKETS, STORES, storeArea, type MarketId } from '../../data/catalog';
 import { useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { compact } from '../../lib/utils';
@@ -63,7 +63,6 @@ export default function Markets() {
 
         {stores.map((x) => {
           const following = s.following.includes(x.id);
-          const mk = MARKETS.find((y) => y.id === x.market)!;
           return (
             <Pressable key={x.id} style={st.store} onPress={() => router.push(`/store/${x.id}`)}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -90,13 +89,16 @@ export default function Markets() {
               <View style={st.loc}>
                 <Ionicons name="location" size={16} color={C.brandDeep} />
                 <View style={{ flex: 1 }}>
-                  <Text style={st.locMain}>{mk.short} · {x.gallery} · <Text style={{ color: C.deal }}>{x.level}</Text> · Stand {x.stand}</Text>
+                  <Text style={st.locMain}>
+                    {storeArea(x)}
+                    {x.gallery ? <> · {x.gallery} · <Text style={{ color: C.deal }}>{x.level}</Text> · Stand {x.stand}</> : x.address ? ` · ${x.address}` : ''}
+                  </Text>
                   <Text style={st.locRef}>{x.reference}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', gap: 14 }}>
                 <Text style={st.small}><Ionicons name="time-outline" size={12} /> {x.ships}</Text>
-                <Text style={st.small}><Ionicons name="paper-plane-outline" size={12} /> {x.ships}</Text>
+                <Text style={st.small}><Ionicons name="flash-outline" size={12} /> Responde en {x.responseMin} min</Text>
               </View>
             </Pressable>
           );

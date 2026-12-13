@@ -3,7 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ProductGrid, ProductImage } from '../../components/ProductCard';
+import { ProductGallery, ProductGrid, ProductImage } from '../../components/ProductCard';
 import { SearchBar } from '../../components/SearchBar';
 import { Badge, Button, Countdown, Empty, Header, SectionTitle, Stars, Stepper, StoreLogo } from '../../components/ui';
 import { storeArea } from '../../data/catalog';
@@ -98,7 +98,7 @@ export default function ProductScreen() {
         }
       />
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: 100 }}>
-        <ProductImage p={p} size={imgW} />
+        <ProductGallery p={p} size={imgW} />
 
         {/* Precio */}
         <View style={[st.block, { marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 }]}>

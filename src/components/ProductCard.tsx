@@ -1,16 +1,49 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import { type Product } from '../data/catalog';
 import { useStore } from '../lib/store';
 import { C, R } from '../lib/theme';
 import { PeFlag } from './ui';
 import { compact, discount, saleType, soles, wholesaleTiers } from '../lib/utils';
 
-export function ProductImage({ p, size, radius = 0 }: { p: Product; size: number; radius?: number }) {
+/** Foto de producto: asset incluido (require) o URI subida por la tienda. */
+// En web, `require()` de una imagen puede devolver un objeto { uri }, por eso solo se envuelven los strings.
+export const photoSource = (img: number | string): ImageSourcePropType => (typeof img === 'string' ? { uri: img } : img);
+
+export function ProductImage({ p, size, radius = 0, index = 0 }: { p: Product; size: number; radius?: number; index?: number }) {
+  const img = p.images?.[index] ?? p.images?.[0];
   return (
-    <View style={{ width: size, height: size, backgroundColor: p.bg, borderRadius: radius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Text style={{ fontSize: size * 0.48 }}>{p.emoji}</Text>
+    <View style={{ width: size, height: size, backgroundColor: img ? C.white : p.bg, borderRadius: radius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {img !== undefined
+        ? <Image source={photoSource(img)} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={p.title} />
+        : <Text style={{ fontSize: size * 0.48 }}>{p.emoji}</Text>}
+    </View>
+  );
+}
+
+/** Galería deslizable de la ficha de producto (hasta 3 fotos) con puntos e indicador 1/3. */
+export function ProductGallery({ p, size }: { p: Product; size: number }) {
+  const [i, setI] = useState(0);
+  const n = p.images?.length ?? 0;
+  if (n < 2) return <ProductImage p={p} size={size} />;
+  return (
+    <View style={{ width: size, height: size }}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) => setI(Math.round(e.nativeEvent.contentOffset.x / size))}
+        onScroll={(e) => setI(Math.round(e.nativeEvent.contentOffset.x / size))}
+        scrollEventThrottle={64}
+      >
+        {p.images!.map((_, k) => <ProductImage key={k} p={p} size={size} index={k} />)}
+      </ScrollView>
+      <View style={st.dots} pointerEvents="none">
+        {p.images!.map((_, k) => <View key={k} style={[st.dot, k === i && st.dotOn]} />)}
+      </View>
+      <View style={st.count} pointerEvents="none"><Text style={st.countText}>{i + 1}/{n}</Text></View>
     </View>
   );
 }
@@ -105,4 +138,9 @@ const st = StyleSheet.create({
   tierText: { fontSize: 10.5, color: C.brandDeep, fontWeight: '700' },
   meta: { fontSize: 11, color: C.sub },
   store: { fontSize: 10.5, color: C.sub },
+  dots: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.18)' },
+  dotOn: { backgroundColor: C.brandDeep, width: 18 },
+  count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
+  countText: { color: C.white, fontSize: 12, fontWeight: '700' },
 });

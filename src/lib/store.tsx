@@ -214,8 +214,14 @@ const lineKey = (id: string, color?: string, size?: string) => [id, color ?? '',
 
 function reducer(s: State, a: Action): State {
   switch (a.type) {
-    case 'hydrate':
-      return { ...s, ...a.state, notifPrefs: { ...DEFAULT_PREFS, ...a.state.notifPrefs }, hydrated: true };
+    case 'hydrate': {
+      // Quita del carrito y favoritos los productos que ya no existen (catálogo renovado).
+      const ids = new Set([...PRODUCTS.map((p) => p.id), ...(a.state.sellerProducts ?? []).map((p) => p.id)]);
+      const st = { ...a.state };
+      if (st.cart) st.cart = st.cart.filter((l) => ids.has(l.productId));
+      if (st.favorites) st.favorites = st.favorites.filter((id) => ids.has(id));
+      return { ...s, ...st, notifPrefs: { ...DEFAULT_PREFS, ...st.notifPrefs }, hydrated: true };
+    }
     case 'add': {
       const key = lineKey(a.productId, a.color, a.size);
       const found = s.cart.find((l) => l.key === key);

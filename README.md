@@ -69,8 +69,10 @@ docs/
 ## Estado actual
 
 Es un **prototipo funcional de front-end**: todo el flujo funciona (comprar, pagar, seguir pedido,
-registrarse como vendedor, publicar productos), y los datos se guardan en el teléfono. Los
-productos usan íconos en lugar de fotos y los pagos son simulados. Para producción hay que
+registrarse como vendedor, publicar productos con hasta 3 fotos), y los datos se guardan en el teléfono.
+El catálogo trae 4 tiendas de ejemplo (tecnología, electrohogar, calzado y moda, niños) con 38 productos
+y fotos reales del dataset Amazon Berkeley Objects (CC BY 4.0, ver `assets/products/CREDITOS.md`);
+las tiendas y precios son ficticios. Los pagos son simulados. Para producción hay que
 conectar un backend, una pasarela de pagos y los couriers: ver `docs/ARQUITECTURA.md`.
 
 ## Notificaciones, ubicación, recomendaciones y foto

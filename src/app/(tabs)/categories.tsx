@@ -12,9 +12,11 @@ import { soles } from '../../lib/utils';
 export default function Categories() {
   const insets = useSafeAreaInsets();
   const { allProducts } = useStore();
-  const [active, setActive] = useState(CATEGORIES[0].id);
-  const cat = CATEGORIES.find((c) => c.id === active)!;
-  const top = allProducts.filter((p) => p.category === active).sort((a, b) => b.sold - a.sold);
+  // Solo categorías con productos publicados.
+  const cats = CATEGORIES.filter((c) => allProducts.some((p) => p.category === c.id));
+  const [active, setActive] = useState(cats[0]?.id ?? CATEGORIES[0].id);
+  const cat = cats.find((c) => c.id === active) ?? cats[0] ?? CATEGORIES[0];
+  const top = allProducts.filter((p) => p.category === cat.id).sort((a, b) => b.sold - a.sold);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.white }}>
@@ -26,8 +28,8 @@ export default function Categories() {
       </View>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={st.side} showsVerticalScrollIndicator={false}>
-          {CATEGORIES.map((c) => {
-            const on = c.id === active;
+          {cats.map((c) => {
+            const on = c.id === cat.id;
             return (
               <Pressable key={c.id} onPress={() => setActive(c.id)} style={[st.sideItem, on && st.sideOn]}>
                 {on && <View style={st.sideBar} />}
@@ -48,7 +50,7 @@ export default function Categories() {
           <Text style={st.h}>Explora</Text>
           <View style={st.grid}>
             {cat.subs.map((sub) => (
-              <Pressable key={sub.name} style={st.sub} onPress={() => router.push({ pathname: '/search', params: { category: cat.id, q: sub.name } })}>
+              <Pressable key={sub.name} style={st.sub} onPress={() => router.push({ pathname: '/search', params: { category: cat.id, q: sub.q ?? sub.name } })}>
                 <View style={st.subCircle}><Text style={{ fontSize: 28 }}>{sub.emoji}</Text></View>
                 <Text style={st.subText} numberOfLines={1}>{sub.name}</Text>
               </Pressable>

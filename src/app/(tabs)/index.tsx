@@ -105,7 +105,7 @@ export default function Home() {
 
         {/* 2. Categorías rápidas */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10, gap: 4, paddingTop: 14 }}>
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter((c) => allProducts.some((p) => p.category === c.id)).map((c) => (
             <Pressable key={c.id} style={st.cat} onPress={() => router.push({ pathname: '/search', params: { category: c.id } })}>
               <View style={st.catCircle}><Text style={{ fontSize: 26 }}>{c.emoji}</Text></View>
               <Text style={st.catText} numberOfLines={1}>{c.name}</Text>

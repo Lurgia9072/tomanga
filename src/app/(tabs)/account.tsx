@@ -129,6 +129,9 @@ export default function Account() {
       <Text style={{ textAlign: 'center', color: C.mute, fontSize: 11, marginTop: 4 }}>
         Tomanga v1.1 · Hecho para emprendedores peruanos{user?.demo ? ' · Modo demo' : ''}
       </Text>
+      <Text style={{ textAlign: 'center', color: C.mute, fontSize: 10, marginTop: 2, paddingHorizontal: 20 }}>
+        Tiendas de ejemplo con fotos de Amazon Berkeley Objects (CC BY 4.0).
+      </Text>
     </ScrollView>
   );
 }

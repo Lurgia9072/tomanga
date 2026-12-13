@@ -1,16 +1,17 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { ProductCard } from '../../components/ProductCard';
 import { Button, Chip, Header } from '../../components/ui';
 import { CATEGORIES, type Product, type SaleType, type Tag } from '../../data/catalog';
+import { pickProductPhoto } from '../../lib/logo';
 import { sellerMaker, sellerSale, useStore } from '../../lib/store';
 import { C, R } from '../../lib/theme';
 import { soles } from '../../lib/utils';
 
-const PHOTOS = ['👕', '👗', '👖', '🧥', '👚', '🩳', '🧶', '👟', '🎒', '🧸'];
-const BGS = ['#E8F5E9', '#FCE4EC', '#E3F2FD', '#FFF3E0', '#EDE7F6', '#FFFDE7'];
+const MAX_PHOTOS = 3;
+const native = Platform.OS !== 'web';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Única'];
 const SALE_OPTIONS: { id: SaleType; icon: string; title: string; text: string }[] = [
   { id: 'menor', icon: '🛍️', title: 'Por menor', text: 'El cliente compra desde 1 unidad.' },
@@ -21,7 +22,9 @@ const SALE_OPTIONS: { id: SaleType; icon: string; title: string; text: string }[
 /** Publicar un producto en menos de 1 minuto. En producción: cámara + fondo blanco automático. */
 export default function NewProduct() {
   const { s: app, dispatch } = useStore();
-  const [emoji, setEmoji] = useState('👕');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [loadingPhoto, setLoadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('mujer');
   const [price, setPrice] = useState('');
@@ -49,7 +52,7 @@ export default function NewProduct() {
         : wp <= 0 ? 'Escribe el precio por mayor.'
           : sale === 'ambos' && retail > 0 && wp >= retail ? `El precio por mayor debe ser menor que ${soles(retail)}.`
             : '';
-  const valid = title.trim().length > 5 && (sale === 'mayor' || retail > 0) && !wholesaleError;
+  const valid = photos.length > 0 && title.trim().length > 5 && (sale === 'mayor' || retail > 0) && !wholesaleError;
 
   const tiers =
     sale === 'menor' ? [{ min: 1, price: retail }]
@@ -69,11 +72,22 @@ export default function NewProduct() {
     id: 'draft', title: title.trim() || 'Título de tu producto', category, store: 'mine',
     price: p, oldPrice: Math.max(p, parseFloat(oldPrice) || Math.round(p * 1.6)),
     sale, tiers,
-    sold: 0, rating: 5, reviews: 0, emoji, bg: BGS[PHOTOS.indexOf(emoji) % BGS.length], tags,
+    sold: 0, rating: 5, reviews: 0, emoji: CATEGORIES.find((c) => c.id === category)?.emoji ?? '📦', bg: C.white, tags,
+    images: photos.length ? photos : undefined,
     sizes: sizes.length ? sizes : undefined,
     colors: colors.trim() ? colors.split(',').map((c) => c.trim()).filter(Boolean) : undefined,
     stock: parseInt(stock, 10) || 0,
     description: `${title.trim()}. Publicado por un vendedor de Tomanga.`,
+  };
+
+  const addPhoto = async (source: 'gallery' | 'camera') => {
+    if (photos.length >= MAX_PHOTOS) return;
+    setPhotoError('');
+    setLoadingPhoto(true);
+    const r = await pickProductPhoto(source);
+    setLoadingPhoto(false);
+    if (r.error) setPhotoError(r.error);
+    else if (r.uri) setPhotos((cur) => (cur.length < MAX_PHOTOS ? [...cur, r.uri!] : cur));
   };
 
   const publish = () => {
@@ -86,15 +100,51 @@ export default function NewProduct() {
       <Header title="Publicar producto" />
       <ScrollView contentContainerStyle={{ padding: 12, gap: 12, paddingBottom: 40 }}>
         <View style={st.card}>
-          <Text style={st.h}>Foto principal</Text>
-          <Text style={st.help}>Toma la foto en tu stand: la app quita el fondo sola (demo: elige un ícono).</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
-            {PHOTOS.map((e) => (
-              <Pressable key={e} onPress={() => setEmoji(e)} style={[st.photo, emoji === e && { borderColor: C.brandDeep, backgroundColor: C.brandSoft }]}>
-                <Text style={{ fontSize: 30 }}>{e}</Text>
+          <Text style={st.h}>Fotos del producto <Text style={{ color: C.mute, fontWeight: '600' }}>({photos.length}/{MAX_PHOTOS})</Text></Text>
+          <Text style={st.help}>Sube hasta 3 fotos reales: la primera es la principal. Usa buena luz y fondo claro.</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            {Array.from({ length: MAX_PHOTOS }, (_, k) => {
+              const uri = photos[k];
+              if (uri) {
+                return (
+                  <View key={k} style={st.slot}>
+                    <Image source={{ uri }} style={st.slotImg} accessibilityLabel={`Foto ${k + 1}`} />
+                    {k === 0 && <Text style={st.mainTag}>PRINCIPAL</Text>}
+                    <Pressable hitSlop={6} style={st.remove} onPress={() => setPhotos(photos.filter((_, j) => j !== k))} accessibilityLabel={`Quitar foto ${k + 1}`}>
+                      <Ionicons name="close" size={14} color={C.white} />
+                    </Pressable>
+                    {k > 0 && (
+                      <Pressable style={st.makeMain} onPress={() => setPhotos([uri, ...photos.filter((_, j) => j !== k)])}>
+                        <Text style={st.makeMainText}>Hacer principal</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              }
+              const next = k === photos.length;
+              return (
+                <Pressable key={k} disabled={!next || loadingPhoto} onPress={() => addPhoto('gallery')} style={[st.slot, st.slotEmpty, !next && { opacity: 0.45 }]} accessibilityLabel="Agregar foto">
+                  {next && loadingPhoto ? <ActivityIndicator color={C.brandDeep} /> : <Ionicons name={k === 0 ? 'camera' : 'add'} size={26} color={C.brandDeep} />}
+                  <Text style={st.slotText}>{k === 0 ? 'Foto principal' : 'Agregar'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {photos.length < MAX_PHOTOS && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Pressable style={st.srcBtn} onPress={() => addPhoto('gallery')} disabled={loadingPhoto}>
+                <Ionicons name="images-outline" size={16} color={C.brandDeep} />
+                <Text style={st.srcText}>Galería</Text>
               </Pressable>
-            ))}
-          </ScrollView>
+              {native && (
+                <Pressable style={st.srcBtn} onPress={() => addPhoto('camera')} disabled={loadingPhoto}>
+                  <Ionicons name="camera-outline" size={16} color={C.brandDeep} />
+                  <Text style={st.srcText}>Tomar foto</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {!!photoError && <Text style={[st.help, { color: C.deal, marginTop: 6 }]}>{photoError}</Text>}
         </View>
 
         <View style={st.card}>
@@ -207,7 +257,16 @@ const st = StyleSheet.create({
   help: { fontSize: 12, color: C.sub, lineHeight: 16 },
   label: { fontSize: 13, fontWeight: '700', color: C.text, marginTop: 10, marginBottom: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  photo: { width: 64, height: 64, borderRadius: R.md, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  slot: { flex: 1, aspectRatio: 1, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.white, borderWidth: 1, borderColor: C.border },
+  slotImg: { width: '100%', height: '100%' },
+  slotEmpty: { borderStyle: 'dashed', borderWidth: 2, borderColor: C.brand, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: C.brandSoft },
+  slotText: { fontSize: 11.5, fontWeight: '800', color: C.brandDeep },
+  mainTag: { position: 'absolute', left: 6, bottom: 6, backgroundColor: C.brandDeep, color: C.white, fontSize: 9.5, fontWeight: '900', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  remove: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  makeMain: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.88)', paddingVertical: 4 },
+  makeMainText: { fontSize: 10.5, fontWeight: '800', color: C.brandDeep, textAlign: 'center' },
+  srcBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  srcText: { fontSize: 13, fontWeight: '800', color: C.brandDeep },
   input: { borderWidth: 1, borderColor: C.border, borderRadius: R.sm, paddingHorizontal: 12, height: 44, fontSize: 15, color: C.text },
   sub: { fontWeight: '900', color: C.text, marginTop: 16 },
   sale: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: C.border, borderRadius: R.md, padding: 12 },

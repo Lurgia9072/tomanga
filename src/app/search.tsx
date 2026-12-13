@@ -171,7 +171,7 @@ export default function Search() {
             </ScrollView>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingTop: 8 }}>
               <Chip label="Todas" active={!category} onPress={() => setCategory(undefined)} />
-              {CATEGORIES.map((c) => <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={category === c.id} onPress={() => setCategory(category === c.id ? undefined : c.id)} />)}
+              {CATEGORIES.filter((c) => allProducts.some((p) => p.category === c.id)).map((c) => <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={category === c.id} onPress={() => setCategory(category === c.id ? undefined : c.id)} />)}
             </ScrollView>
             {market && (
               <View style={{ paddingHorizontal: 12, paddingTop: 8, flexDirection: 'row' }}>

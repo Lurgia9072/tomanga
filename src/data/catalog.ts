@@ -1,4 +1,5 @@
 import type { Point } from './places';
+import { PRODUCT_PHOTOS } from './productPhotos';
 // Datos de ejemplo para el prototipo. En producción vienen del backend (ver docs/ARQUITECTURA.md).
 
 export type MarketId = 'gamarra' | 'mesa-redonda' | 'capon' | 'hueco' | 'polvos-azules';
@@ -72,6 +73,8 @@ export interface Product {
   reviews: number;
   emoji: string;
   bg: string;
+  /** Hasta 3 fotos: assets incluidos (require) o URIs subidas por la tienda. Si no hay, se muestra el emoji. */
+  images?: (number | string)[];
   colors?: string[];
   sizes?: string[];
   tags: Tag[];
@@ -83,7 +86,8 @@ export interface Category {
   id: string;
   name: string;
   emoji: string;
-  subs: { name: string; emoji: string }[];
+  /** Subcategorías: `q` es la palabra que se busca (si no, el nombre). */
+  subs: { name: string; emoji: string; q?: string }[];
 }
 
 export const MARKETS: Market[] = [
@@ -94,70 +98,110 @@ export const MARKETS: Market[] = [
   { id: 'polvos-azules', name: 'Polvos Azules', short: 'Polvos Azules', district: 'La Victoria', specialty: 'Electrónica y zapatillas', emoji: '🎧', color: '#E9E4FF', stores: 690 },
 ];
 
+/**
+ * Tiendas de ejemplo (ficticias) con fotos reales de producto.
+ * Cada tienda real que se registre reemplaza esto con sus propios datos y fotos.
+ */
 export const STORES: Store[] = [
-  { id: 's1', name: 'Confecciones Rosita', market: 'gamarra', gallery: 'Galería Guizado', level: 'Sótano 1', stand: '104', reference: 'Jr. Gamarra 1050, bajando la escalera a la derecha', rating: 4.8, followers: 12400, sales: 38200, verified: true, wholesale: true, madeInPeru: true, responseMin: 6, logo: '🌹', color: '#FCE4EC', since: 2009, ships: 'Despacha antes de las 2 p. m.' },
-  { id: 's2', name: 'Denim Andino', market: 'gamarra', gallery: 'Centro Comercial El Rey', level: 'Piso 7', stand: '712', reference: 'Av. Aviación cdra. 6, ascensor B', rating: 4.7, followers: 8900, sales: 21500, verified: true, wholesale: true, madeInPeru: true, responseMin: 9, logo: '👖', color: '#E3F2FD', since: 2014, ships: 'Despacha el mismo día' },
-  { id: 's3', name: 'Algodón Pima Store', market: 'gamarra', gallery: 'Galería Santa Lucía', level: 'Piso 3', stand: '318', reference: 'Jr. Gamarra 840, frente a la tienda de botones', rating: 4.9, followers: 20100, sales: 52800, verified: true, wholesale: true, madeInPeru: true, responseMin: 4, logo: '🌿', color: '#E8F5E9', since: 2006, ships: 'Despacha antes de las 4 p. m.' },
-  { id: 's4', name: 'Kids Moda Perú', market: 'gamarra', gallery: 'Galería Parque Cánepa', level: 'Sótano 2', stand: 'B-27', reference: 'Jr. Antonio Bazo 950, pasadizo B', rating: 4.6, followers: 5400, sales: 14300, verified: true, wholesale: true, madeInPeru: true, responseMin: 12, logo: '🧒', color: '#FFF3E0', since: 2016, ships: 'Despacha el mismo día' },
-  { id: 's5', name: 'Juguetería El Trébol', market: 'mesa-redonda', gallery: 'Galería Mesa Redonda Plaza', level: 'Piso 2', stand: '245', reference: 'Jr. Andahuaylas 801, por la escalera eléctrica', rating: 4.5, followers: 7600, sales: 19800, verified: true, wholesale: true, madeInPeru: false, responseMin: 10, logo: '☘️', color: '#E0F7FA', since: 2011, ships: 'Despacha antes de la 1 p. m.' },
-  { id: 's6', name: 'Útiles Escolares Inti', market: 'mesa-redonda', gallery: 'Centro Comercial Nicolini', level: 'Piso 1', stand: '18', reference: 'Jr. Cusco 700, entrada principal', rating: 4.7, followers: 6300, sales: 17100, verified: true, wholesale: true, madeInPeru: false, responseMin: 8, logo: '✏️', color: '#FFFDE7', since: 2012, ships: 'Despacha el mismo día' },
-  { id: 's7', name: 'Hogar Dragón Rojo', market: 'capon', gallery: 'Galería Capón Center', level: 'Piso 1', stand: '9', reference: 'Jr. Paruro 870, al costado del chifa', rating: 4.6, followers: 4800, sales: 11900, verified: true, wholesale: true, madeInPeru: false, responseMin: 15, logo: '🐉', color: '#FFEBEE', since: 2010, ships: 'Despacha antes de las 3 p. m.' },
-  { id: 's8', name: 'Cel Accesorios Hueco', market: 'hueco', gallery: 'Galería El Hueco', level: 'Sótano 1', stand: 'A-56', reference: 'Jr. Abancay 400, pasaje A', rating: 4.4, followers: 9900, sales: 27600, verified: true, wholesale: true, madeInPeru: false, responseMin: 7, logo: '🔌', color: '#EDE7F6', since: 2013, ships: 'Despacha el mismo día' },
-  { id: 's9', name: 'Zapatillas Polvos', market: 'polvos-azules', gallery: 'Polvos Azules', level: 'Piso 2', stand: '2-140', reference: 'Av. Paseo de la República, pasadizo 4', rating: 4.5, followers: 11200, sales: 24400, verified: true, wholesale: false, madeInPeru: false, responseMin: 9, logo: '👟', color: '#E8EAF6', since: 2008, ships: 'Despacha antes de las 5 p. m.' },
-  { id: 's10', name: 'Chompas Alpaca Sur', market: 'gamarra', gallery: 'Galería Los Ángeles', level: 'Piso 5', stand: '503', reference: 'Jr. Gamarra 1200, segundo ascensor', rating: 4.9, followers: 6700, sales: 9800, verified: true, wholesale: true, madeInPeru: true, responseMin: 5, logo: '🦙', color: '#EFEBE9', since: 2015, ships: 'Despacha el mismo día' },
+  {
+    id: 's1', name: 'Conecta Tech Perú', area: 'Cercado de Lima', address: 'Av. Garcilaso de la Vega 1250', point: { lat: -12.0566, lng: -77.0386 },
+    gallery: 'Galería Tecno Plaza', level: 'Piso 2', stand: '214', reference: 'Subiendo la escalera eléctrica, a la izquierda',
+    rating: 4.8, followers: 9300, sales: 24100, verified: true, wholesale: true, madeInPeru: false, responseMin: 6,
+    logo: '🎧', color: '#E3F2FD', since: 2015, ships: 'Despacha antes de las 3 p. m.',
+  },
+  {
+    id: 's2', name: 'ElectroHogar Santa Rosa', area: 'San Juan de Lurigancho', address: 'Av. Próceres de la Independencia 1820', point: { lat: -12.0002, lng: -77.0031 },
+    gallery: '', level: '', stand: '', reference: 'Frente al paradero Santa Rosa, local con toldo azul',
+    rating: 4.7, followers: 6100, sales: 12800, verified: true, wholesale: true, madeInPeru: false, responseMin: 9,
+    logo: '🔌', color: '#FFF3E0', since: 2012, ships: 'Despacha el mismo día',
+  },
+  {
+    id: 's3', name: 'Moda y Calzado Valeria', market: 'gamarra', area: 'La Victoria', address: 'Jr. Gamarra 1040',
+    gallery: 'Galería El Paraíso', level: 'Piso 3', stand: '305', reference: 'Al salir del ascensor, tercer stand a la derecha',
+    rating: 4.8, followers: 14800, sales: 31600, verified: true, wholesale: true, madeInPeru: false, responseMin: 5,
+    logo: '👟', color: '#FCE4EC', since: 2010, ships: 'Despacha antes de las 2 p. m.',
+  },
+  {
+    id: 's4', name: 'Pasitos Kids', market: 'mesa-redonda', area: 'Cercado de Lima', address: 'Jr. Andahuaylas 860',
+    gallery: 'Galería Plaza Kids', level: 'Piso 1', stand: 'B-18', reference: 'Pasadizo B, junto a la escalera',
+    rating: 4.9, followers: 7200, sales: 18900, verified: true, wholesale: true, madeInPeru: false, responseMin: 7,
+    logo: '🧸', color: '#E8F5E9', since: 2017, ships: 'Despacha el mismo día',
+  },
 ];
 
 export const CATEGORIES: Category[] = [
-  { id: 'mujer', name: 'Mujer', emoji: '👗', subs: [{ name: 'Blusas', emoji: '👚' }, { name: 'Vestidos', emoji: '👗' }, { name: 'Jeans', emoji: '👖' }, { name: 'Leggings', emoji: '🩱' }, { name: 'Casacas', emoji: '🧥' }, { name: 'Pijamas', emoji: '🛌' }] },
+  { id: 'tecno', name: 'Tecnología', emoji: '📱', subs: [{ name: 'Audífonos', emoji: '🎧' }, { name: 'Parlantes', emoji: '🔊' }, { name: 'Teclados', emoji: '⌨️', q: 'teclado' }, { name: 'Mouse', emoji: '🖱️' }] },
+  { id: 'electro', name: 'Electrohogar', emoji: '🔌', subs: [{ name: 'Freidoras', emoji: '🍟', q: 'freidora' }, { name: 'Licuadoras', emoji: '🥤', q: 'licuadora' }, { name: 'Cafeteras', emoji: '☕', q: 'cafetera' }, { name: 'Microondas', emoji: '📦' }, { name: 'Ventiladores', emoji: '🌀', q: 'ventilador' }, { name: 'Aspiradoras', emoji: '🧹', q: 'aspiradora' }, { name: 'Lavadoras', emoji: '🧺', q: 'lavadora' }, { name: 'Arroceras', emoji: '🍚', q: 'arrocera' }] },
+  { id: 'calzado', name: 'Calzado', emoji: '👟', subs: [{ name: 'Zapatillas', emoji: '👟' }, { name: 'Botas y botines', emoji: '🥾', q: 'bot' }, { name: 'Sandalias', emoji: '🩴' }, { name: 'Ballerinas', emoji: '🥿' }, { name: 'Mujer', emoji: '👠', q: 'mujer' }, { name: 'Hombre', emoji: '👞', q: 'hombre' }] },
+  { id: 'ninos', name: 'Niños', emoji: '🧒', subs: [{ name: 'Zapatillas', emoji: '👟' }, { name: 'Botines', emoji: '👢', q: 'bot' }, { name: 'Sandalias', emoji: '🩴' }, { name: 'Invierno', emoji: '🧤', q: 'invierno' }, { name: 'Audífonos', emoji: '🎧' }] },
+  { id: 'mujer', name: 'Mujer', emoji: '👗', subs: [{ name: 'Carteras', emoji: '👜', q: 'cartera' }] },
+  { id: 'escolar', name: 'Escolar', emoji: '✏️', subs: [{ name: 'Zapatos escolares', emoji: '👞', q: 'escolares' }] },
+  { id: 'juguetes', name: 'Juguetes', emoji: '🧸', subs: [{ name: 'Peluches', emoji: '🧸', q: 'peluche' }] },
   { id: 'hombre', name: 'Hombre', emoji: '👔', subs: [{ name: 'Polos', emoji: '👕' }, { name: 'Camisas', emoji: '👔' }, { name: 'Jeans', emoji: '👖' }, { name: 'Buzos', emoji: '🩳' }, { name: 'Casacas', emoji: '🧥' }, { name: 'Ropa interior', emoji: '🩲' }] },
-  { id: 'ninos', name: 'Niños', emoji: '🧒', subs: [{ name: 'Bebés', emoji: '👶' }, { name: 'Uniformes', emoji: '🎒' }, { name: 'Conjuntos', emoji: '👕' }, { name: 'Pijamas', emoji: '🛌' }] },
-  { id: 'calzado', name: 'Calzado', emoji: '👟', subs: [{ name: 'Zapatillas', emoji: '👟' }, { name: 'Sandalias', emoji: '🩴' }, { name: 'Botas', emoji: '🥾' }, { name: 'Escolares', emoji: '👞' }] },
-  { id: 'juguetes', name: 'Juguetes', emoji: '🧸', subs: [{ name: 'Peluches', emoji: '🧸' }, { name: 'Didácticos', emoji: '🧩' }, { name: 'Muñecas', emoji: '🪆' }, { name: 'Carros', emoji: '🚗' }] },
   { id: 'hogar', name: 'Hogar', emoji: '🏠', subs: [{ name: 'Cocina', emoji: '🍳' }, { name: 'Organizadores', emoji: '🧺' }, { name: 'Ropa de cama', emoji: '🛏️' }, { name: 'Decoración', emoji: '🪴' }] },
-  { id: 'tecno', name: 'Tecnología', emoji: '📱', subs: [{ name: 'Audífonos', emoji: '🎧' }, { name: 'Cargadores', emoji: '🔌' }, { name: 'Fundas', emoji: '📱' }, { name: 'Smartwatch', emoji: '⌚' }] },
-  { id: 'escolar', name: 'Escolar', emoji: '✏️', subs: [{ name: 'Mochilas', emoji: '🎒' }, { name: 'Cuadernos', emoji: '📒' }, { name: 'Colores', emoji: '🖍️' }, { name: 'Loncheras', emoji: '🥪' }] },
   { id: 'fiestas', name: 'Fiestas', emoji: '🎉', subs: [{ name: 'Navidad', emoji: '🎄' }, { name: 'Cumpleaños', emoji: '🎂' }, { name: 'Disfraces', emoji: '🦸' }, { name: 'Globos', emoji: '🎈' }] },
   { id: 'belleza', name: 'Belleza', emoji: '💄', subs: [{ name: 'Maquillaje', emoji: '💄' }, { name: 'Accesorios', emoji: '💍' }, { name: 'Cabello', emoji: '💇' }, { name: 'Bisutería', emoji: '📿' }] },
 ];
 
-const S = ['S', 'M', 'L', 'XL'];
-const KIDS = ['2', '4', '6', '8', '10', '12'];
-const SHOES = ['36', '37', '38', '39', '40', '41', '42'];
+const KIDS_SHOES = ['24', '25', '26', '27', '28', '29', '30'];
+const WOMEN_SHOES = ['35', '36', '37', '38', '39'];
+const MEN_SHOES = ['39', '40', '41', '42', '43'];
 
 type Seed = [
   id: string, title: string, category: string, store: string, price: number, oldPrice: number,
-  wholesale: [number, number][], sold: number, rating: number, emoji: string, bg: string, tags: Tag[],
-  extra?: { colors?: string[]; sizes?: string[]; sale?: SaleType },
+  wholesale: [number, number][], sold: number, rating: number, emoji: string, tags: Tag[],
+  extra: { photo: string; colors?: string[]; sizes?: string[]; sale?: SaleType },
 ];
 
 const seeds: Seed[] = [
-  ['p1', 'Polo básico de algodón pima, cuello redondo', 'hombre', 's3', 19.9, 39.9, [[6, 16.5], [12, 13.9]], 18420, 4.9, '👕', '#E8F5E9', ['top', 'peru', 'express'], { colors: ['Blanco', 'Negro', 'Melange', 'Azul'], sizes: S }],
-  ['p2', 'Jean mom fit tiro alto para dama', 'mujer', 's2', 49.9, 89.9, [[6, 42], [12, 36.5]], 9310, 4.7, '👖', '#E3F2FD', ['peru', 'flash'], { colors: ['Celeste', 'Azul oscuro', 'Negro'], sizes: ['26', '28', '30', '32'] }],
-  ['p3', 'Blusa de gasa manga globo', 'mujer', 's1', 24.9, 49.9, [[6, 20.5], [12, 17.9]], 12050, 4.8, '👚', '#FCE4EC', ['flash', 'peru', 'express'], { colors: ['Rosa', 'Blanco', 'Lila', 'Negro'], sizes: S }],
-  ['p4', 'Conjunto deportivo de niño, polo + short', 'ninos', 's4', 29.9, 55, [[6, 25], [12, 21.9]], 6230, 4.6, '🩳', '#FFF3E0', ['peru'], { colors: ['Rojo', 'Azul', 'Verde'], sizes: KIDS }],
-  ['p5', 'Chompa tejida de alpaca, cuello alto', 'mujer', 's10', 89.9, 159, [[3, 79], [6, 72]], 2140, 4.9, '🧶', '#EFEBE9', ['peru', 'nuevo', 'top'], { colors: ['Camel', 'Gris', 'Crema'], sizes: S }],
-  ['p6', 'Peluche llama gigante de 60 cm', 'juguetes', 's5', 34.9, 69.9, [[6, 28], [12, 24.5]], 8800, 4.7, '🦙', '#E0F7FA', ['flash', 'express'], { colors: ['Blanco', 'Marrón', 'Rosado'] }],
-  ['p7', 'Set de 24 colores + estuche escolar', 'escolar', 's6', 12.9, 24.9, [[12, 9.9], [50, 8.5]], 25600, 4.8, '🖍️', '#FFFDE7', ['top', 'express'], { sale: 'mayor' }],
-  ['p8', 'Audífonos inalámbricos Bluetooth 5.3', 'tecno', 's8', 39.9, 99, [[6, 33], [12, 29.9]], 31200, 4.5, '🎧', '#EDE7F6', ['flash', 'top', 'express'], { colors: ['Blanco', 'Negro'] }],
-  ['p9', 'Zapatillas urbanas suela gruesa', 'calzado', 's9', 79.9, 149.9, [], 7400, 4.6, '👟', '#E8EAF6', ['nuevo'], { colors: ['Blanco', 'Negro', 'Beige'], sizes: SHOES }],
-  ['p10', 'Juego de ollas antiadherentes x5', 'hogar', 's7', 89, 179, [[3, 79], [6, 72.5]], 3900, 4.6, '🍳', '#FFEBEE', ['flash'], { colors: ['Negro', 'Granito'] }],
-  ['p11', 'Polera con capucha unisex felpa', 'hombre', 's3', 44.9, 79.9, [[6, 38], [12, 33.9]], 10450, 4.8, '🧥', '#E8F5E9', ['peru', 'express'], { colors: ['Negro', 'Verde olivo', 'Plomo', 'Vino'], sizes: S }],
-  ['p12', 'Vestido floral manga corta', 'mujer', 's1', 39.9, 75, [[6, 33.5], [12, 29.9]], 5600, 4.7, '👗', '#FCE4EC', ['peru', 'nuevo'], { colors: ['Floral rojo', 'Floral azul'], sizes: S }],
-  ['p13', 'Árbol de Navidad 1.80 m + luces LED', 'fiestas', 's5', 119, 229, [], 4100, 4.6, '🎄', '#E8F5E9', ['flash', 'top'] ],
-  ['p14', 'Cargador rápido 33W tipo C + cable', 'tecno', 's8', 24.9, 59, [[12, 18.5], [50, 15.9]], 22300, 4.4, '🔌', '#EDE7F6', ['express'], { sale: 'mayor' }],
-  ['p15', 'Mochila escolar impermeable', 'escolar', 's6', 45, 89, [[6, 38.9], [12, 34]], 7700, 4.7, '🎒', '#FFFDE7', ['mayoreo'], { colors: ['Azul', 'Rosado', 'Negro', 'Verde'] }],
-  ['p16', 'Pijama polar para niña', 'ninos', 's4', 32.9, 59.9, [[6, 27.9], [12, 24]], 4300, 4.7, '🛌', '#FFF3E0', ['peru', 'nuevo'], { colors: ['Rosado', 'Lila'], sizes: KIDS }],
-  ['p17', 'Organizadores de tela x6 plegables', 'hogar', 's7', 29.9, 54.9, [], 6900, 4.5, '🧺', '#FFEBEE', ['express'], { colors: ['Gris', 'Beige'] }],
-  ['p18', 'Smartwatch deportivo con oxímetro', 'tecno', 's8', 69.9, 159, [], 11800, 4.3, '⌚', '#EDE7F6', ['flash'], { colors: ['Negro', 'Rosado', 'Plateado'] }],
-  ['p19', 'Leggings de compresión tiro alto', 'mujer', 's1', 22.9, 45, [[6, 18.9], [12, 16.5]], 16700, 4.8, '🩱', '#FCE4EC', ['peru', 'top', 'express'], { colors: ['Negro', 'Plomo', 'Azul'], sizes: S }],
-  ['p20', 'Camisa Oxford manga larga', 'hombre', 's2', 54.9, 99, [[6, 47], [12, 42]], 3800, 4.6, '👔', '#E3F2FD', ['peru'], { colors: ['Celeste', 'Blanco', 'Rosa'], sizes: S }],
-  ['p21', 'Sandalias de baño antideslizantes', 'calzado', 's9', 14.9, 29.9, [[12, 10.9]], 19800, 4.5, '🩴', '#E8EAF6', ['flash', 'express'], { colors: ['Negro', 'Blanco', 'Verde'], sizes: SHOES }],
-  ['p22', 'Rompecabezas didáctico de madera', 'juguetes', 's5', 18.9, 35, [[12, 14.5]], 5200, 4.8, '🧩', '#E0F7FA', ['nuevo'], { sale: 'mayor' }],
-  ['p23', 'Aretes y collar bañados en oro (set)', 'belleza', 's7', 16.9, 39.9, [[12, 11.9]], 13400, 4.4, '💍', '#FFEBEE', ['flash'], { sale: 'mayor' }],
-  ['p24', 'Body de algodón para bebé x3', 'ninos', 's3', 35.9, 64.9, [], 6100, 4.9, '👶', '#E8F5E9', ['peru', 'top'], { colors: ['Blanco', 'Pastel'], sizes: ['0-3m', '3-6m', '6-12m'] }],
+  // Conecta Tech Perú — tecnología
+  ['t1', 'Audífonos de estudio over-ear con cable', 'tecno', 's1', 89.9, 149, [[6, 74], [12, 68]], 4210, 4.8, '🎧', ['top', 'express'], { photo: 'audifonos-estudio', colors: ['Negro'] }],
+  ['t2', 'Audífonos gamer con micrófono para PC y consolas', 'tecno', 's1', 79.9, 139, [[6, 66]], 6830, 4.7, '🎧', ['flash', 'express'], { photo: 'audifonos-gamer-azul', colors: ['Negro con azul'] }],
+  ['t3', 'Kit teclado y mouse inalámbricos', 'tecno', 's1', 69.9, 119, [[6, 58], [12, 52]], 5120, 4.7, '⌨️', ['top'], { photo: 'teclado-mouse-inalambrico' }],
+  ['t4', 'Teclado gamer con luces LED', 'tecno', 's1', 99, 179, [], 2380, 4.6, '⌨️', ['nuevo'], { photo: 'teclado-gamer-led' }],
+  ['t5', 'Parlante Bluetooth mini portátil', 'tecno', 's1', 49.9, 89, [[12, 38]], 9440, 4.6, '🔊', ['flash', 'express'], { photo: 'parlante-bluetooth-mini', colors: ['Gris'] }],
+  ['t6', 'Parlante karaoke con luces, radio FM y micrófono', 'tecno', 's1', 249, 399, [], 1720, 4.7, '🔊', ['top'], { photo: 'parlante-karaoke-luces' }],
+  ['t7', 'Parlantes 2.1 para PC con subwoofer', 'tecno', 's1', 119, 199, [[6, 102]], 2960, 4.5, '🔊', [], { photo: 'parlantes-21-subwoofer' }],
+  ['t8', 'Mouse inalámbrico + pad', 'tecno', 's1', 0, 45, [[12, 18.5], [50, 15.9]], 12600, 4.5, '🖱️', ['express'], { photo: 'mouse-inalambrico-pad', sale: 'mayor', colors: ['Azul'] }],
+  ['t9', 'Audífonos in-ear con micrófono', 'tecno', 's1', 0, 25, [[12, 8.9], [50, 7.5]], 25400, 4.4, '🎧', ['flash'], { photo: 'audifonos-in-ear-mic', sale: 'mayor', colors: ['Verde', 'Negro', 'Blanco'] }],
+
+  // ElectroHogar Santa Rosa — electrodomésticos
+  ['e1', 'Freidora de aire con temporizador', 'electro', 's2', 229, 399, [], 8730, 4.8, '🍟', ['flash', 'top'], { photo: 'freidora-de-aire', colors: ['Negro'] }],
+  ['e2', 'Licuadora 1.5 L con jarra de vidrio', 'electro', 's2', 139, 229, [], 5410, 4.7, '🥤', ['express'], { photo: 'licuadora-15l' }],
+  ['e3', 'Cafetera de goteo 5 tazas', 'electro', 's2', 99, 169, [], 3120, 4.6, '☕', [], { photo: 'cafetera-5-tazas' }],
+  ['e4', 'Cafetera espresso con espumador de leche', 'electro', 's2', 349, 599, [], 1180, 4.7, '☕', ['nuevo'], { photo: 'cafetera-espresso' }],
+  ['e5', 'Horno microondas 20 L', 'electro', 's2', 289, 449, [], 4020, 4.6, '📦', ['flash'], { photo: 'microondas-20l', colors: ['Negro'] }],
+  ['e6', 'Tostadora de 2 panes', 'electro', 's2', 79.9, 139, [], 2670, 4.5, '🍞', ['express'], { photo: 'tostadora-2-panes', colors: ['Blanco'] }],
+  ['e7', 'Ventilador de mesa 16" con 3 velocidades', 'electro', 's2', 89.9, 149, [[6, 76], [12, 69]], 7350, 4.6, '🌀', ['flash', 'express'], { photo: 'ventilador-mesa-16', colors: ['Blanco'] }],
+  ['e8', 'Aspiradora de trineo con bolsa', 'electro', 's2', 279, 449, [], 1940, 4.5, '🧹', [], { photo: 'aspiradora-trineo' }],
+  ['e9', 'Arrocera mini 4 tazas', 'electro', 's2', 119, 189, [], 3380, 4.7, '🍚', ['nuevo'], { photo: 'arrocera-mini' }],
+  ['e10', 'Lavadora automática 7.5 kg', 'electro', 's2', 1199, 1699, [], 860, 4.8, '🧺', ['top'], { photo: 'lavadora-75kg' }],
+
+  // Moda y Calzado Valeria — calzado y moda
+  ['r1', 'Zapatillas urbanas negro con rojo, hombre', 'calzado', 's3', 129, 219, [[6, 109], [12, 98]], 6540, 4.7, '👟', ['flash', 'express'], { photo: 'zapatillas-urbanas-negro-rojo', sizes: MEN_SHOES }],
+  ['r2', 'Zapatillas blancas con pasadores rojos, mujer', 'calzado', 's3', 89.9, 159, [[6, 76], [12, 69]], 9820, 4.8, '👟', ['top', 'express'], { photo: 'zapatillas-blancas-mujer', sizes: WOMEN_SHOES }],
+  ['r3', 'Botines de taco color camel', 'calzado', 's3', 149, 249, [[6, 129]], 3310, 4.7, '👢', ['nuevo'], { photo: 'botines-taco-camel', sizes: WOMEN_SHOES }],
+  ['r4', 'Botas Chelsea de cuero, hombre', 'calzado', 's3', 189, 299, [], 2240, 4.8, '👞', [], { photo: 'botas-chelsea-hombre', colors: ['Negro'], sizes: MEN_SHOES }],
+  ['r5', 'Ballerinas de gamuza color mostaza', 'calzado', 's3', 69.9, 119, [[6, 58], [12, 52]], 5170, 4.6, '🥿', ['express'], { photo: 'ballerinas-mostaza', sizes: WOMEN_SHOES }],
+  ['r6', 'Cartera de mano mini color arena', 'mujer', 's3', 99, 179, [[6, 84]], 2890, 4.7, '👜', ['nuevo'], { photo: 'cartera-mini-arena' }],
+  ['r7', 'Zapatillas para caminar livianas, hombre', 'calzado', 's3', 109, 189, [[6, 92]], 4060, 4.6, '👟', [], { photo: 'zapatillas-walking-hombre', sizes: MEN_SHOES }],
+  ['r8', 'Sandalias planas de cuero, mujer', 'calzado', 's3', 34.9, 59, [[12, 26]], 11300, 4.5, '🩴', ['flash'], { photo: 'sandalias-planas-mujer', sizes: WOMEN_SHOES }],
+  ['r9', 'Zapatillas tejidas azul marino, hombre', 'calzado', 's3', 99, 169, [], 3570, 4.6, '👟', [], { photo: 'zapatillas-tejidas-azul', sizes: MEN_SHOES }],
+
+  // Pasitos Kids — niños
+  ['n1', 'Zapatillas tejidas con velcro para niña', 'ninos', 's4', 59.9, 99, [[6, 49], [12, 44]], 6980, 4.8, '👟', ['flash', 'express'], { photo: 'zapatillas-nina-rosadas', sizes: KIDS_SHOES }],
+  ['n2', 'Botines de gamuza rojos para niña', 'ninos', 's4', 79.9, 129, [[6, 68]], 3120, 4.8, '👢', ['top'], { photo: 'botines-nina-rojos', sizes: KIDS_SHOES }],
+  ['n3', 'Sandalias deportivas para niña', 'ninos', 's4', 49.9, 85, [[6, 42]], 4470, 4.7, '🩴', ['express'], { photo: 'sandalias-deportivas-nina', sizes: KIDS_SHOES }],
+  ['n4', 'Zapatillas perforadas livianas', 'ninos', 's4', 39.9, 69, [[12, 29.9]], 8250, 4.6, '👟', ['flash'], { photo: 'zapatillas-perforadas-rosa', colors: ['Rosado'], sizes: KIDS_SHOES }],
+  ['n5', 'Peluche elefante de 20 cm', 'juguetes', 's4', 29.9, 55, [[12, 22]], 9870, 4.9, '🐘', ['top', 'express'], { photo: 'peluche-elefante' }],
+  ['n6', 'Set de gorro y guantes de invierno para niña', 'ninos', 's4', 34.9, 59, [[12, 26]], 5340, 4.7, '🧤', ['nuevo'], { photo: 'gorro-guantes-nina' }],
+  ['n7', 'Audífonos para niños con volumen limitado', 'ninos', 's4', 49.9, 89, [], 2760, 4.7, '🎧', [], { photo: 'audifonos-ninos', colors: ['Verde'] }],
+  ['n8', 'Zapatos escolares de cuero con velcro, niño', 'escolar', 's4', 89.9, 149, [[6, 78], [12, 72]], 7610, 4.8, '👞', ['top'], { photo: 'zapatos-escolares-nino', colors: ['Negro'], sizes: KIDS_SHOES }],
+  ['n9', 'Botas con forro polar diseño zorrito', 'ninos', 's4', 89.9, 149, [], 1980, 4.8, '🥾', ['nuevo'], { photo: 'botas-zorrito', sizes: KIDS_SHOES }],
+  ['n10', 'Zapatillas con velcro para niño', 'ninos', 's4', 69.9, 119, [[6, 59]], 3890, 4.7, '👟', [], { photo: 'zapatillas-velcro-nino', colors: ['Azul'], sizes: KIDS_SHOES }],
 ];
 
-export const PRODUCTS: Product[] = seeds.map(([id, title, category, store, retail, oldPrice, w, sold, rating, emoji, bg, seedTags, extra]) => {
+export const PRODUCTS: Product[] = seeds.map(([id, title, category, store, retail, oldPrice, w, sold, rating, emoji, seedTags, extra]) => {
   const sale: SaleType = extra?.sale ?? (w.length ? 'ambos' : 'menor');
   const wholesale = w.map(([min, p]) => ({ min, price: p }));
   const tiers = sale === 'mayor' ? wholesale : [{ min: 1, price: retail }, ...wholesale];
@@ -170,10 +214,11 @@ export const PRODUCTS: Product[] = seeds.map(([id, title, category, store, retai
   return {
   id, title, category, store, price, oldPrice, sale,
   tiers,
-  sold, rating, reviews: Math.round(sold / 7), emoji, bg, tags,
+  sold, rating, reviews: Math.round(sold / 7), emoji, bg: '#FFFFFF', tags,
+  images: PRODUCT_PHOTOS[extra.photo],
   colors: extra?.colors, sizes: extra?.sizes,
   stock: 40 + ((sold * 7) % 460),
-  description: `${title}. Producto de ${STORES.find((s) => s.id === store)?.name}, con fotos reales de la tienda. ${howToBuy} Cambios hasta 7 días después de recibirlo.`,
+  description: `${title}. Vendido por ${STORES.find((s) => s.id === store)?.name}. ${howToBuy} Cambios hasta 7 días después de recibirlo.`,
   };
 });
 
@@ -190,4 +235,4 @@ export function mapsUrl(st: Store) {
 
 export const getMarket = (id?: MarketId) => (id ? MARKETS.find((m) => m.id === id) : undefined);
 
-export const SEARCH_TRENDS = ['polo pima', 'jean mom', 'peluche llama', 'pijama polar', 'chompa alpaca', 'útiles escolares', 'árbol de navidad', 'audífonos'];
+export const SEARCH_TRENDS = ['freidora de aire', 'audífonos', 'zapatillas', 'licuadora', 'parlante bluetooth', 'zapatos escolares', 'botines', 'teclado gamer'];
