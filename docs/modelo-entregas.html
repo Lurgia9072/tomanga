@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelo Tomanga por entregas</title>
+<meta name="claude:search" content="Explicación del modelo de negocio de un marketplace que gana por cada entrega en lugar de cobrar pagos: flujograma del pedido por carriles, flujo del dinero entre cliente, tienda, motorizado y plataforma, arquitectura técnica y una calculadora interactiva de ganancia mensual con escenarios. Estilo de hoja técnica en verde lima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121a0a);--ink:light-dark(#1f3308,#e8f2d2);--sub:light-dark(#4c5a3a,#b5c49a);--lime:#b9d175;--limeInk:#1f3308;--soft:light-dark(#f2f8e3,#1b2610);--line:light-dark(#d9e5bd,#33451c);--deep:light-dark(#2f4a0f,#cfe59a);--acc:#ff5a1f;--neg:light-dark(#c62d12,#ff8a6a);--pos:light-dark(#2f6b12,#a9e07a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:900;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-weight:900;margin:0 0 8px;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.hero{background:var(--lime);color:var(--limeInk)}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:820px){.hero .grid{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:18px}
+.figs{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}
+.fig b{display:block;font-size:clamp(26px,3.6vw,36px);font-weight:900;line-height:1}
+.fig span{font-size:14px}
+.verdict{background:#1f3308;color:#eef7d8;border-radius:14px;padding:14px 16px;margin-top:20px;font-size:15px}
+.verdict strong{color:#d8f08f}
+svg{display:block;width:100%;height:auto;font-family:Inter,system-ui,sans-serif}
+.scroll{overflow-x:auto}
+nav.scroll{display:flex;gap:8px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{color:var(--deep);font-weight:700;text-decoration:none;padding:8px 12px;border-radius:99px;background:var(--soft)}
+nav a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.soft{background:var(--soft)}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--sub);margin-top:8px;max-width:80ch}
+.flow{min-width:980px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:18px}
+@media(max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:99px;border:2px solid var(--deep);background:transparent;color:var(--deep);cursor:pointer}
+button.on{background:var(--deep);color:var(--bg)}
+label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:15px;margin-bottom:12px}
+label output{font-weight:800}
+input[type=range]{grid-column:1/-1;width:100%;accent-color:#6f8c2a;height:28px}
+.res{border:2px solid var(--line);border-radius:16px;padding:18px}
+.big{font-size:clamp(36px,6vw,54px);font-weight:900;line-height:1}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row:last-child{border:0}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.bar i{display:block;height:100%;background:#6f8c2a}
+.note{font-size:13px;color:var(--sub);margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.card h3{display:flex;gap:8px;align-items:center}
+.sev{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;background:var(--acc);color:#fff}
+.sev.m{background:#f5a800;color:#1f1300}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-top:16px}
+.step{border-top:4px solid #6f8c2a;padding-top:10px}
+.step b{font-size:15px}
+footer{font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .25s}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="in grid">
+    <div>
+      <h1>Tomanga gana por cada entrega, sin tocar el dinero de las ventas</h1>
+      <p class="lead">El cliente le paga el producto a la tienda y el delivery al motorizado. Tomanga cobra una tarifa pequeña a cada uno, descontada de un saldo que ellos recargan antes, como en InDrive.</p>
+      <div class="figs">
+        <div class="fig"><b>≈ S/ 4.80</b><span>gana Tomanga por pedido</span></div>
+        <div class="fig"><b>S/ 0</b><span>de pasarela de pagos</span></div>
+        <div class="fig"><b>≈ 21 al día</b><span>entregas para cubrir S/ 3,000 de gastos</span></div>
+      </div>
+      <div class="verdict"><strong>¿Es viable? Sí, con volumen.</strong> Con 10 tiendas y 30 clientes todavía no deja ganancia: sirve para probar que la gente compra y que las tiendas recargan. La ganancia buena empieza pasando las 630 entregas al mes, y agrupar pedidos de un mismo emporio es lo que la multiplica.</div>
+    </div>
+    <figure style="margin:0">
+      <svg viewBox="0 0 640 400" role="img" aria-label="Flujo del dinero: el cliente paga el producto a la tienda y el delivery al motorizado; tienda y motorizado pagan a Tomanga una tarifa por entrega desde su saldo recargado.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1f3308"/></marker>
+        <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#ff5a1f"/></marker></defs>
+        <g fill="#fff" stroke="#1f3308" stroke-width="2">
+          <rect x="10" y="160" width="140" height="80" rx="14"/>
+          <rect x="250" y="20" width="160" height="80" rx="14"/>
+          <rect x="250" y="300" width="160" height="80" rx="14"/>
+        </g>
+        <rect x="486" y="150" width="144" height="100" rx="16" fill="#1f3308"/>
+        <g fill="#1f3308" font-weight="800" font-size="17" text-anchor="middle">
+          <text x="80" y="196">Cliente</text><text x="330" y="56">Tienda</text><text x="330" y="336">Motorizado</text>
+        </g>
+        <g fill="#1f3308" font-size="12" text-anchor="middle">
+          <text x="80" y="216">compra en 1 o más</text><text x="80" y="230">tiendas</text>
+          <text x="330" y="76">saldo recargado</text><text x="330" y="356">saldo recargado</text>
+        </g>
+        <text x="558" y="190" fill="#d8f08f" font-weight="900" font-size="18" text-anchor="middle">Tomanga</text>
+        <text x="558" y="212" fill="#fff" font-size="12" text-anchor="middle">gana por entrega</text>
+        <text x="558" y="232" fill="#fff" font-size="12" text-anchor="middle">≈ S/ 4.80</text>
+        <g fill="none" stroke="#1f3308" stroke-width="2.5" marker-end="url(#ah)">
+          <path d="M150,182 C200,150 210,80 248,64"/>
+          <path d="M150,220 C200,250 210,320 248,336"/>
+        </g>
+        <g fill="none" stroke="#ff5a1f" stroke-width="3" marker-end="url(#aw)">
+          <path d="M410,64 C470,70 520,100 540,148"/>
+          <path d="M410,336 C470,330 520,300 540,252"/>
+        </g>
+        <path d="M330,100 V298" stroke="#1f3308" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#ah)"/>
+        <g fill="#1f3308" font-size="12.5" font-weight="700">
+          <text x="20" y="112">Producto S/ 89.90</text><text x="20" y="128" font-weight="400">Yape o al recibir</text>
+          <text x="20" y="286">Delivery S/ 10</text><text x="20" y="302" font-weight="400">directo al motorizado</text>
+          <text x="340" y="190">paquete</text><text x="340" y="206" font-weight="400">con QR</text>
+        </g>
+        <g fill="#ff5a1f" font-size="12.5" font-weight="800">
+          <text x="470" y="56">S/ 3 al entregar</text>
+          <text x="470" y="356">S/ 1.50 (15 %)</text>
+        </g>
+      </svg>
+      <figcaption style="color:#1f3308">Flechas oscuras: dinero que no pasa por Tomanga. Flechas naranjas: lo que gana Tomanga, descontado del saldo recién cuando el pedido se marca entregado con el código del cliente.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Secciones">
+  <a href="#flujo">Flujograma</a><a href="#ganancia">Calculadora</a><a href="#arquitectura">Arquitectura</a><a href="#riesgos">Peor caso</a><a href="#prueba">Prueba de 30 días</a>
+</nav>
+
+<section class="band" id="flujo">
+  <div class="in">
+    <h2>El pedido cruza 4 carriles y se cobra solo al final</h2>
+    <p>Tomanga no verifica el pago: lo confirma la tienda, que es quien pierde si despacha sin cobrar. Tomanga verifica la entrega, porque de ella depende su cobro.</p>
+    <figure>
+      <div class="scroll"><svg class="flow" id="flow" viewBox="0 0 1110 420" role="img" aria-label="Flujograma del pedido en carriles: cliente, tienda, motorizado y Tomanga, desde el pedido hasta el cobro de las recargas al entregar."></svg></div>
+      <figcaption>El paso 3 tiene dos caminos: las tiendas nuevas solo aceptan pago al recibir (el motorizado cobra y le paga a la tienda por Yape antes de su siguiente ruta). El Yape adelantado se habilita a tiendas con buena reputación.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band soft" id="ganancia">
+  <div class="in">
+    <h2>Cuánto gana Tomanga según el tamaño</h2>
+    <p>Mueve los valores o elige un escenario. Los montos son estimaciones para decidir; no incluyen tu sueldo.</p>
+    <div class="presets" id="presets"></div>
+    <div class="calc">
+      <div id="inputs"></div>
+      <div class="res">
+        <div>Ganancia al mes</div>
+        <div class="big" id="profit">S/ 0</div>
+        <div class="note" id="be"></div>
+        <div style="margin-top:14px" id="rows"></div>
+        <div class="note">Costo por entrega: S/ 0.30 (mapas, avisos y servidor). Destacado: S/ 39 al mes por tienda. Gastos fijos: herramientas (Firebase, Google Maps, dominio, cuentas de Apple y Google) más lo que inviertas en publicidad o soporte.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="arquitectura">
+  <div class="in">
+    <h2>Arquitectura: una app con 4 modos y Firebase detrás</h2>
+    <p>Se construye sobre lo que ya existe (Expo + Firebase). Lo nuevo es el saldo de cada tienda y motorizado, el código de entrega y la función que cobra al entregar.</p>
+    <figure>
+      <div class="scroll"><svg viewBox="0 0 1000 470" style="min-width:760px" role="img" aria-label="Arquitectura: cuatro modos de la app se conectan a Firebase (Auth, Firestore, Cloud Functions, Storage, avisos push), que usa Google Maps, WhatsApp y correo, y un facturador electrónico para las boletas de recargas.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+        <g id="apps"></g>
+        <rect x="20" y="150" width="960" height="180" rx="18" fill="none" stroke="#6f8c2a" stroke-width="2.5"/>
+        <text x="40" y="178" font-weight="900" font-size="16" fill="currentColor">Firebase (servidor)</text>
+        <g id="fb"></g>
+        <g id="ext"></g>
+      </svg></div>
+      <figcaption>Es una sola app Expo que cambia de modo según el rol. La regla de oro: los saldos solo los cambia el servidor. La app nunca descuenta ni recarga saldo por su cuenta; la Cloud Function valida el código del cliente y hace el descuento en una sola transacción, y deja un movimiento en el historial.</figcaption>
+    </figure>
+    <div class="cards">
+      <div class="card"><h3>Datos nuevos en Firestore</h3><p style="margin:0">pedidos (con un sub-pedido por tienda y su estado), saldos de tiendas y motorizados, movimientos del saldo (recarga, cobro, devolución), rutas del día y códigos de entrega guardados como hash.</p></div>
+      <div class="card"><h3>Funciones en el servidor</h3><p style="margin:0">Aprobar una recarga, armar rutas por zona, validar el código y cobrar al entregar, bloquear a quien tenga saldo menor a −S/ 10 y avisar cuando el saldo baje del 20 %.</p></div>
+      <div class="card"><h3>Facturación</h3><p style="margin:0">Cada tienda emite su boleta por el producto, como ya hace en su stand. Tomanga solo emite comprobante por las recargas (adelanto por sus servicios). Confírmalo con un contador.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="riesgos">
+  <div class="in">
+    <h2>Lo peor que podría pasar, y la regla que lo evita</h2>
+    <div class="cards" id="risks"></div>
+  </div>
+</section>
+
+<section class="band" id="prueba">
+  <div class="in">
+    <h2>Validarlo en 30 días antes de invertir</h2>
+    <p>La meta no es ganar en el primer mes: es comprobar que los clientes repiten y que las tiendas vuelven a recargar.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<footer class="band soft"><div class="in">Montos en soles, estimados. Tarifas, comisiones y reglas tributarias son una propuesta para decidir; valida lo legal (recargas, comprobantes, contratos con motorizados) con un contador o abogado antes de lanzar.</div></footer>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const soles=n=>(n<0?'−':'')+'S/ '+Math.round(Math.abs(n)).toLocaleString('es-PE');
+
+/* Flujograma por carriles */
+const lanes=['Cliente','Tienda','Motorizado','Tomanga'];
+const steps=[
+ [0,'Pide en la app','1 o varias tiendas'],
+ [1,'Acepta el pedido','y lo empaca'],
+ [0,'Paga a la tienda','Yape o al recibir'],
+ [1,'Confirma el pago','pega el QR'],
+ [3,'Agrupa por zona','varias tiendas'],
+ [2,'Recoge','escanea el QR'],
+ [2,'En camino','GPS en vivo'],
+ [0,'Dicta su código','de 4 dígitos'],
+ [3,'Entregado','cobra de los saldos']
+];
+const LH=95,TOP=30,X0=150,DX=113,BW=104,BH=58;
+let g=`<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>`;
+lanes.forEach((l,i)=>{const y=TOP+i*LH;g+=`<rect x="0" y="${y}" width="1110" height="${LH}" fill="${i%2?'transparent':'#b9d17522'}"/><text x="14" y="${y+LH/2+5}" font-weight="800" font-size="14" fill="currentColor">${esc(l)}</text>`});
+const cx=i=>X0+i*DX, cy=l=>TOP+l*LH+LH/2;
+steps.forEach((s,i)=>{if(i===0)return;const p=steps[i-1];const x1=cx(i-1)+BW/2,y1=cy(p[0]),x2=cx(i)-BW/2,y2=cy(s[0]),m=(x1+x2)/2;
+ g+=`<path d="M${x1},${y1} H${m} V${y2} H${x2-2}" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#a1)"/>`});
+steps.forEach((s,i)=>{const x=cx(i)-BW/2,y=cy(s[0])-BH/2,last=i===steps.length-1,pay=i===2;
+ g+=`<rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="10" fill="${last?'#1f3308':'#fff'}" stroke="${pay||last?'#ff5a1f':'#1f3308'}" stroke-width="${pay||last?2.5:1.6}"/>`+
+ `<text x="${x+BW/2}" y="${y+24}" text-anchor="middle" font-size="12" font-weight="800" fill="${last?'#d8f08f':'#1f3308'}">${esc(s[1])}</text>`+
+ `<text x="${x+BW/2}" y="${y+41}" text-anchor="middle" font-size="10.5" fill="${last?'#fff':'#1f3308'}">${esc(s[2])}</text>`+
+ `<text x="${x+8}" y="${y-5}" font-size="11" font-weight="800" fill="currentColor">${i+1}</text>`});
+document.getElementById('flow').innerHTML=g;
+
+/* Arquitectura */
+const apps=['App cliente','Panel tienda','App motorizado','Panel admin'];
+const appSub=['compra, sigue, da el código','acepta, confirma pago, QR','rutas, escanea, entrega','aprueba recargas y tiendas'];
+document.getElementById('apps').innerHTML=apps.map((a,i)=>{const x=20+i*245;return `<rect x="${x}" y="20" width="220" height="70" rx="12" fill="#b9d175"/><text x="${x+110}" y="50" text-anchor="middle" font-weight="800" font-size="15" fill="#1f3308">${a}</text><text x="${x+110}" y="70" text-anchor="middle" font-size="12" fill="#1f3308">${appSub[i]}</text><path d="M${x+110},92 V146" stroke="currentColor" stroke-width="1.6" marker-end="url(#a2)"/>`}).join('');
+const fb=[['Auth','Google / teléfono'],['Firestore','pedidos, saldos, movimientos'],['Cloud Functions','cobrar al entregar, rutas'],['Storage','fotos de productos'],['Push','avisos de estado']];
+document.getElementById('fb').innerHTML=fb.map((f,i)=>{const x=40+i*188;return `<rect x="${x}" y="196" width="172" height="110" rx="12" fill="${i===2?'#1f3308':'none'}" stroke="${i===2?'#ff5a1f':'currentColor'}" stroke-width="${i===2?2.5:1.4}"/><text x="${x+86}" y="240" text-anchor="middle" font-weight="800" font-size="14" fill="${i===2?'#d8f08f':'currentColor'}">${f[0]}</text><text x="${x+86}" y="262" text-anchor="middle" font-size="11.5" fill="${i===2?'#fff':'currentColor'}">${f[1]}</text>`}).join('');
+const ext=[['Google Maps','rutas y distancia'],['WhatsApp y correo','avisos al cliente'],['Facturador electrónico','boletas de recargas'],['Yape de Tomanga','recibe recargas']];
+document.getElementById('ext').innerHTML=ext.map((e,i)=>{const x=20+i*245;return `<path d="M${x+110},332 V376" stroke="currentColor" stroke-width="1.6" marker-end="url(#a2)"/><rect x="${x}" y="380" width="220" height="70" rx="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/><text x="${x+110}" y="410" text-anchor="middle" font-weight="800" font-size="14" fill="currentColor">${e[0]}</text><text x="${x+110}" y="430" text-anchor="middle" font-size="12" fill="currentColor">${e[1]}</text>`}).join('');
+
+/* Calculadora */
+const F=[
+ ['tiendas','Tiendas activas',1,400,1,''],
+ ['clientes','Clientes que compran al mes',5,5000,5,''],
+ ['ppc','Pedidos por cliente al mes',1,5,0.5,''],
+ ['tpp','Tiendas por pedido (promedio)',1,3,0.1,''],
+ ['tarifa','Tarifa a la tienda por pedido entregado',1,8,0.5,'S/'],
+ ['delivery','Delivery promedio que paga el cliente',5,20,1,'S/'],
+ ['pct','Parte del delivery para Tomanga',5,25,1,'%'],
+ ['dest','Tiendas que pagan destacado',0,50,5,'%'],
+ ['fijos','Gastos fijos al mes',100,20000,50,'S/']
+];
+const P=[
+ ['Hoy: 10 tiendas, 30 clientes',{tiendas:10,clientes:30,ppc:2,tpp:1.2,tarifa:3,delivery:10,pct:15,dest:10,fijos:650}],
+ ['Hoy sin publicidad',{tiendas:10,clientes:30,ppc:2,tpp:1.2,tarifa:3,delivery:10,pct:15,dest:10,fijos:150}],
+ ['Crecimiento: 60 tiendas, 400 clientes',{tiendas:60,clientes:400,ppc:2,tpp:1.3,tarifa:3,delivery:10,pct:15,dest:10,fijos:3000}],
+ ['Lima: 300 tiendas, 3,000 clientes',{tiendas:300,clientes:3000,ppc:2.5,tpp:1.4,tarifa:3,delivery:10,pct:15,dest:10,fijos:12000}]
+];
+let st={...P[0][1]},cur=0;
+try{const s=JSON.parse(localStorage.getItem('tomanga-calc')||'null');if(s){st={...st,...s.v};cur=s.p}}catch(e){}
+const fmt=(f,v)=>f[5]==='S/'?'S/ '+Number(v).toLocaleString('es-PE'):f[5]==='%'?v+' %':Number(v).toLocaleString('es-PE');
+const inputs=document.getElementById('inputs');
+inputs.innerHTML=F.map(f=>`<label for="i-${f[0]}">${f[1]}<output id="o-${f[0]}"></output><input type="range" id="i-${f[0]}" min="${f[2]}" max="${f[3]}" step="${f[4]}"></label>`).join('');
+const pre=document.getElementById('presets');
+const drawPresets=()=>{pre.innerHTML=P.map((p,i)=>`<button type="button" data-i="${i}" class="${i===cur?'on':''}">${esc(p[0])}</button>`).join('')};
+pre.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;st={...P[cur][1]};sync();});
+inputs.addEventListener('input',e=>{const k=e.target.id.slice(2);st[k]=+e.target.value;cur=-1;sync();});
+function sync(){
+ F.forEach(f=>{document.getElementById('i-'+f[0]).value=st[f[0]];document.getElementById('o-'+f[0]).textContent=fmt(f,st[f[0]])});
+ drawPresets();
+ const ped=st.clientes*st.ppc;
+ const rT=ped*st.tpp*st.tarifa, rM=ped*st.delivery*st.pct/100, rD=Math.round(st.tiendas*st.dest/100)*39, cV=ped*0.30;
+ const ing=rT+rM+rD, gan=ing-cV-st.fijos;
+ const porPed=st.tpp*st.tarifa+st.delivery*st.pct/100-0.30;
+ const be=porPed>0?Math.ceil((st.fijos-rD)/porPed):Infinity;
+ const pf=document.getElementById('profit');pf.textContent=soles(gan);pf.style.color=gan<0?'var(--neg)':'var(--pos)';
+ document.getElementById('be').textContent=`${Math.round(ped).toLocaleString('es-PE')} entregas al mes (${Math.round(ped/30)} al día). Para no perder necesitas ${be===Infinity?'subir las tarifas':Math.max(0,be).toLocaleString('es-PE')+' entregas al mes, unas '+Math.max(0,Math.ceil(be/30))+' al día'}. Tomanga gana ≈ S/ ${porPed.toFixed(2)} por pedido.`;
+ const rows=[['Tarifa de tiendas',rT],['Parte del delivery',rM],['Destacados',rD],['Costo por entregas',-cV],['Gastos fijos',-st.fijos]];
+ const mx=Math.max(...rows.map(r=>Math.abs(r[1])),1);
+ document.getElementById('rows').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}<div class="bar"><i style="width:${Math.abs(r[1])/mx*100}%;${r[1]<0?'background:var(--neg)':''}"></i></div></span><b>${soles(r[1])}</b></div>`).join('');
+ try{localStorage.setItem('tomanga-calc',JSON.stringify({v:st,p:cur}))}catch(e){}
+}
+sync();
+
+/* Riesgos */
+const R=[
+ ['Alta','La tienda cobra por Yape y no envía','Tomanga no tiene el dinero para devolverlo y el cliente culpa a la app. Regla: tiendas nuevas solo con pago al recibir; el Yape adelantado se gana con 20 entregas sin reclamos; depósito de garantía pequeño y bloqueo si falla.'],
+ ['Alta','Tienda y cliente se van a WhatsApp','Después de la primera compra intentan saltarse la app. Regla: no mostrar el teléfono de la tienda, tarifa baja, y que solo dentro de la app haya delivery agrupado, código de entrega, reseñas y cupones.'],
+ ['Alta','El motorizado se queda con el efectivo o el paquete','Regla: DNI, antecedentes, licencia y SOAT; su saldo funciona como garantía; tope de efectivo de S/ 300 por pedido al inicio; paga a la tienda antes de tomar otra ruta.'],
+ ['Media','Pocos motorizados al inicio','Si hay pocos pedidos se van. Regla: empezar con 2 o 3 de confianza pagados por ruta, o un courier aliado, y permitir que la tienda use su propio motorizado pagando solo su tarifa.'],
+ ['Media','Productos grandes o cliente ausente','Una lavadora no entra en una moto. Regla: tipo de vehículo por producto con otra tarifa; el intento fallido lo paga el cliente (S/ 5).'],
+ ['Media','Saldo agotado en plena campaña','Regla: aviso al 20 % del saldo, saldo negativo de hasta S/ 10 para no cortar pedidos, recarga en un toque y bono de 10 % al recargar S/ 100.']
+];
+document.getElementById('risks').innerHTML=R.map(r=>`<div class="card"><h3><span class="sev ${r[0]==='Media'?'m':''}">${r[0]}</span>${esc(r[1])}</h3><p style="margin:0">${esc(r[2])}</p></div>`).join('');
+
+/* Prueba */
+const S=[
+ ['Semana 1','10 tiendas de un solo emporio (Gamarra) y 2 motorizados de confianza. Solo Lima y pago al recibir.'],
+ ['Semana 2','Recargas por Yape aprobadas a mano. Código de entrega obligatorio en cada pedido.'],
+ ['Semana 3','Cada tienda comparte su link y QR con sus propios clientes. Probar el delivery agrupado en una ruta.'],
+ ['Semana 4','Medir y decidir: meta de 5 entregas al día, 40 % de clientes que repiten y la mitad de las tiendas recargando por segunda vez.']
+];
+document.getElementById('steps').innerHTML=S.map(s=>`<div class="step"><b>${s[0]}</b><p style="margin:4px 0 0">${esc(s[1])}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
